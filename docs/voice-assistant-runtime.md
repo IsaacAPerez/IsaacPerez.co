@@ -117,7 +117,7 @@ to the separate attended consent workflow.
 [PR #15](https://github.com/IsaacAPerez/IsaacPerez.co/pull/15) merged on
 November 13, 2026 at 04:54:03 UTC (`6753b9b`). The public endpoint is deployed;
 production activation is no longer pending. A fresh read on December 9, 2026 at
-16:33:48 Pacific (December 10 at 00:33:48 UTC) was consistent with the December 6
+16:38:22 Pacific (December 10 at 00:38:22 UTC) was consistent with the December 6
 availability report: `GET https://isaacperez.co/api/voice` returned HTTP 200,
 `Cache-Control: no-store`, and:
 
@@ -126,19 +126,21 @@ availability report: `GET https://isaacperez.co/api/voice` returned HTTP 200,
 ```
 
 The deployed handler is `api/voice.js`, using `site: 'personal'` and the hosted
-`productionStore()` adapter. It never selects the local file ledger. The current
-code uses `gpt-audio-1.5` with the built-in `marin` voice when custom voice approval
-is absent; the public response above confirms the stock-voice identity. Vercel
-includes `about/index.html` with the function and allows a 60-second duration.
+`productionStore()` adapter. It never selects the local file ledger. The
+[source for production deployment `aab5cf9`](https://github.com/IsaacAPerez/IsaacPerez.co/blob/aab5cf985bffe566752980719352d0c179083c03/api/_lib/voice-core.js#L5)
+uses `gpt-audio-1.5` with the built-in `marin` voice when custom voice approval is
+absent. The public response above confirms the stock-voice identity; it does not
+expose the model identifier. Vercel includes `about/index.html` with the function
+and allows a 60-second duration.
 
 The production prerequisites are:
 
 | Setting or dependency | Required state |
 | --- | --- |
 | `VOICE_ENABLED` | `true` |
-| `OPENAI_API_KEY` | Server-only provider key; readiness checks the `sk-` prefix, not provider access or credit. |
+| `OPENAI_API_KEY` | Server-only provider key. |
 | `VOICE_PUBLIC_APPROVED` | `true` when `VERCEL_ENV=production` |
-| `VOICE_BUDGET_URL` | Exactly `https://fqnphkqymzbxdzyqgsji.supabase.co` |
+| `VOICE_BUDGET_URL` | Fixed to the existing platform Supabase project. |
 | `VOICE_BUDGET_KEY` | Server-only, service-role credential for the budget RPCs; never a browser key. |
 | Hosted budget | Applied schema/RPCs and an enabled, unexpired cycle with room for the next $0.25 reservation, including existing charges and unknown holds. |
 
