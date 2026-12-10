@@ -69,8 +69,8 @@ admission. Six turns per encrypted conversation, twelve accepted questions per
 daily IP hash and a three-second admission gap constrain use. Rate limits are
 additional controls, not the dollar cap.
 
-Both website previews share one $8 file ledger, part of the root pilot's $20
-total allocation ($12 remains allocated to GIF work). Existing receipts are never
+Both website previews originally shared one $8 file ledger, part of the root
+pilot's $20 total allocation ($12 remains allocated to GIF work). Existing receipts are never
 replenished by restarting the preview. The ledger uses an interprocess lock,
 fsync and atomic rename. Completed audio responses are encrypted for recovery;
 recovery expires after ten minutes. Local expired ciphertext is discarded on the
@@ -112,14 +112,48 @@ For Isaac's recorded voice, set `OPENAI_CUSTOM_VOICE_ID` and
 listening approval. The voice ID is not an API secret, but provisioning belongs
 to the separate attended consent workflow.
 
-## Production activation is separate
+## Production status and prerequisites
 
-Public handlers never select the local file adapter. They require the server-only
-OpenAI key, `VOICE_ENABLED=true`, `VOICE_BUDGET_URL` fixed to the existing platform
-Supabase project, and a service-only `VOICE_BUDGET_KEY`. Production additionally
-requires `VOICE_PUBLIC_APPROVED=true`. Missing storage, RPCs, valid rate headers,
-enabled budget or current cycle yields unavailable. A deployment by itself
-does not create database tables or enable paid traffic.
+[PR #15](https://github.com/IsaacAPerez/IsaacPerez.co/pull/15) merged on
+November 13, 2026 at 04:54:03 UTC (`6753b9b`). The public endpoint is deployed;
+production activation is no longer pending. A fresh read on December 9, 2026 at
+16:38:22 Pacific (December 10 at 00:38:22 UTC) was consistent with the December 6
+availability report: `GET https://isaacperez.co/api/voice` returned HTTP 200,
+`Cache-Control: no-store`, and:
+
+```json
+{"available":true,"voiceIsCustom":false,"voiceLabel":"OpenAI voice","maxRecordingSeconds":20,"maxTurns":6}
+```
+
+The deployed handler is `api/voice.js`, using `site: 'personal'` and the hosted
+`productionStore()` adapter. It never selects the local file ledger. The
+[source for production deployment `aab5cf9`](https://github.com/IsaacAPerez/IsaacPerez.co/blob/aab5cf985bffe566752980719352d0c179083c03/api/_lib/voice-core.js#L5)
+uses `gpt-audio-1.5` with the built-in `marin` voice when custom voice approval is
+absent. The public response above confirms the stock-voice identity; it does not
+expose the model identifier. Vercel includes `about/index.html` with the function
+and allows a 60-second duration.
+
+The production prerequisites are:
+
+| Setting or dependency | Required state |
+| --- | --- |
+| `VOICE_ENABLED` | `true` |
+| `OPENAI_API_KEY` | Server-only provider key. |
+| `VOICE_PUBLIC_APPROVED` | `true` when `VERCEL_ENV=production` |
+| `VOICE_BUDGET_URL` | Fixed to the existing platform Supabase project. |
+| `VOICE_BUDGET_KEY` | Server-only, service-role credential for the budget RPCs; never a browser key. |
+| Hosted budget | Applied schema/RPCs and an enabled, unexpired cycle with room for the next $0.25 reservation, including existing charges and unknown holds. |
+
+`available: true` establishes that the environment readiness checks and
+`voice_pilot_health` RPC succeeded for `personal` at that time. These are
+code-derived configuration requirements, not an export of production secrets or
+a fresh budget balance. GET does not validate an Origin or rate bucket, reserve
+funds, or call OpenAI. A new `POST` spoken turn additionally requires the exact
+site origin, a valid Vercel-forwarded IP, valid audio/conversation bounds, and
+atomic admission through `voice_pilot_begin`; recovery and settlement use
+`voice_pilot_recover` and `voice_pilot_finish`. Missing configuration, failed
+health RPCs or an unavailable cycle report `available: false`. Deployment alone
+does not create the tables or enable paid traffic.
 
 The sole canonical SQL source is
 `platform/supabase/migrations/0023_website_voice_budget.sql`, applied to the
@@ -131,22 +165,36 @@ there is no website-local SQL copy.
 Exact SQL, RLS, concurrency and receipt-import tests passed in isolated native
 PostgreSQL 17.11. The private evidence bundle is `voice-sql-validation-20261112`
 within the November 11 API-credit-renewal evidence folder. Docker was not needed.
-The three frozen local receipts have been imported into the hosted store with
+The three frozen local receipts were imported into the hosted store with
 the existing **$8 cap**, **$0.034747 known charges**, **$0.25 held/unknown**, and
-**$7.715253 remaining**. These are recorded pilot obligations, not an
-organization-wide billing statement or a newly issued grant. The hosted allowance
-remains **disabled**; this completed migration/import does not activate public
-traffic. Personal-site Vercel team authorization and production environment setup
-are still pending, so the release remains unmerged.
+**$7.715253 remaining** at import. Those figures are a historical snapshot of
+pilot obligations, not a current balance, an organization-wide billing statement
+or a newly issued grant. The allowance was disabled during migration/import;
+the public availability read above shows that the production health gate now
+passes. It does not expose the current cycle's expiry, cap or remaining balance.
 
 Do not restart the old file-ledger writers, seed a fresh $8 row, or release the
-unknown hold as part of activation. Future renewal needs an explicit new cycle
-design, not deleted receipts or a rewritten expiry.
+unknown hold as part of a documentation update or availability check. Future
+renewal needs an explicit new cycle design, not deleted receipts or a rewritten
+expiry.
 
-Provider eligibility, the recorded custom voice, a real physical microphone,
-phone playback and public deployment are separate proof boundaries.
+Production configuration changes, budget renewal, custom-voice enrollment,
+merge and deployment still require separate operator approval. This status
+update changes none of them. Provider eligibility, the recorded custom voice,
+a real physical microphone and phone playback remain separate proof boundaries
+from deployment and the public availability read.
 
 ## Verification
+
+Recheck public availability without submitting audio or spending provider credit:
+
+```sh
+curl --fail --silent --show-error --max-time 30 https://isaacperez.co/api/voice
+```
+
+Record the check time and returned body. HTTP 200 alone is insufficient: inspect
+`available` and the voice identity fields. Availability is a dated health result,
+not a promise that a later paid turn will succeed or that the cycle was renewed.
 
 `node --test tools/voice-backend.test.cjs` exercises malformed/oversized audio,
 origin protection, no text input, source scope, encryption and cross-site
