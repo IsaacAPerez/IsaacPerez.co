@@ -104,7 +104,8 @@
   var stories = {
     mimi: { title: 'Meet Mimi.', label: 'Mimi · Resident explorer', body: '<p>Gray and peach markings, a white chest and paws, and a blue collar. Mimi wanders between the rug, bed, and climbing shelves.</p><p>Call her over, or let her settle in for a loaf.</p>' },
     charlie: { title: 'Meet Charlie.', label: 'Charlie · Resident explorer', body: '<p>White and tabby with green eyes and a pink collar. Charlie likes the corner box above the bed.</p><p>Call him over, or watch him explore the cat wall.</p>' },
-    film: { title: 'A closer look.', label: 'Actual room · Moving views', body: '<video class="study-film" controls playsinline muted preload="metadata" poster="/room/media/room-share-v6.jpg" aria-label="Moving views of the room, shoe collection, cloth and bathroom"><source src="/room/media/room-share-v6.mp4" type="video/mp4"><a href="/room/media/room-share-v6.mp4">Open the film</a></video><p>Six moving views of the room’s new geometry and full baked lighting, captured directly from the interactive 3D scene.</p>' },
+    film: { title: 'A closer look.', label: 'The original room · Film', body: '<video class="study-film" controls playsinline muted preload="metadata" poster="/room/media/room-share-v6.jpg" aria-label="Moving views of the room, shoe collection, cloth and bathroom"><source src="/room/media/room-share-v6.mp4" type="video/mp4"><a href="/room/media/room-share-v6.mp4">Open the film</a></video><p>Six views from the first version of my 3D room, before I started planning the new workspace.</p>' },
+    concept: { title: 'Room concept', label: 'Concept renders', body: '' },
     me: { title: 'Me.', label: 'About Isaac', body: '' },
     work: { title: 'Where I’ve been.', label: 'Desk · Experience', body: '' },
     shoes: { title: 'One box, one story.', label: 'Sneaker wall · Collection', body: '<p>Clear cases line the wall in a stepped display, with a color for every mood.</p><p>Wander along the wall to see the collection up close.</p>' },
@@ -153,6 +154,47 @@
   });
   window.addEventListener('desk:state', function (event) { updateDesk(event.detail); });
   window.addEventListener('desk:proximity', function (event) { deskNear = !!event.detail.near; updateDeskVisibility(); });
+  // Use the same modal, pause behavior and return focus as the room stories.
+  var gallery = document.getElementById('concept-gallery');
+  var renderImage = document.getElementById('concept-image');
+  var renders = [
+    ['doorway', 'From the doorway', 'A warm desk wall and a low green bed face the open floor.'],
+    ['desk', 'The workbench', 'A lit display shelf above a black pegboard, wide screen and tools on the right.'],
+    ['charging', 'A clear front edge', 'Two laptops and an iPad stand beside the charger and dock, leaving the cutting mat clear.'],
+    ['kits', 'One tray per project', 'Two cloth bins and three shallow wood trays in the right side of the closet.'],
+    ['bedside', 'The other side', 'The bed and reading light face rows of sneakers beside the window.']
+  ];
+  var renderIndex = 0;
+  function showRender(index) {
+    renderIndex = (index + renders.length) % renders.length;
+    var render = renders[renderIndex];
+    var url = '/room/media/concept/' + render[0] + '.webp';
+    renderImage.alt = render[2];
+    renderImage.src = url;
+    document.getElementById('concept-zoom').href = url;
+    document.getElementById('concept-count').textContent = (renderIndex + 1) + ' of ' + renders.length;
+    document.getElementById('concept-name').textContent = render[1];
+  }
+  document.getElementById('concept-prev').addEventListener('click', function () { showRender(renderIndex - 1); });
+  document.getElementById('concept-next').addEventListener('click', function () { showRender(renderIndex + 1); });
+  dialog.addEventListener('keydown', function (event) {
+    if (gallery.hidden || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      showRender(renderIndex + (event.key === 'ArrowRight' ? 1 : -1));
+    }
+  });
+  var swipeStart;
+  renderImage.addEventListener('touchstart', function (event) {
+    swipeStart = event.touches.length === 1 ? event.touches[0] : null;
+  }, { passive: true });
+  renderImage.addEventListener('touchend', function (event) {
+    if (!swipeStart || event.touches.length) return;
+    var dx = event.changedTouches[0].clientX - swipeStart.clientX;
+    var dy = event.changedTouches[0].clientY - swipeStart.clientY;
+    swipeStart = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > 1.5 * Math.abs(dy)) showRender(renderIndex + (dx < 0 ? 1 : -1));
+  }, { passive: true });
   function showStory(id) {
     var contactRequested = id === 'contact';
     if (contactRequested) id = 'me';
@@ -165,6 +207,8 @@
     if (!dialog.open) lastFocused = main.classList.contains('menu-open') ? actionsToggle : document.activeElement;
     setMenuOpen(false, false);
     dialog.classList.toggle('film-dialog', id === 'film');
+    gallery.hidden = id !== 'concept';
+    if (!gallery.hidden) showRender(0);
     document.getElementById('object-kicker').textContent = story.label;
     document.getElementById('object-title').textContent = story.title;
     document.getElementById('object-body').innerHTML = story.body;
@@ -250,6 +294,9 @@
     if (video) video.pause();
     updateDeskVisibility();
     if (lastFocused) lastFocused.focus();
+  });
+  ['concept-toggle', 'welcome-gallery'].forEach(function (id) {
+    document.getElementById(id).addEventListener('click', function () { showStory('concept'); });
   });
   document.getElementById('film-toggle').addEventListener('click', function () { showStory('film'); });
   document.addEventListener('keydown', function (event) { if (event.key === 'Escape' && !ambience.hidden) toggleAmbience(false, true); });

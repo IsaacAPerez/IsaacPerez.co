@@ -175,13 +175,13 @@ IsaacPerez.co is Isaac's personal site: ten public pages of hand-written static 
 
 **In one line.** Small, same-origin browser scripts make the static room explorable.
 
-**What it does.** A native WebGL viewer loads the room and cat GLBs. Separate scripts own cat routes, play interactions, desk movement, mirror and monitor surfaces, object details, original Web Audio music and toy sounds, and the optional photo adventure. The interface script owns the compact Explore menu and coordinates panel visibility so that movement does not continue behind an open overlay. The editorial page still has its own scroll behavior.
+**What it does.** The welcome screen shows the doorway concept. A native WebGL viewer loads the room, furniture and cat GLBs. Separate scripts own cat routes, play interactions, desk movement, mirror and monitor surfaces, object details, original Web Audio music and toy sounds, and the optional photo adventure. The interface script owns the compact Explore menu and coordinates panel visibility so that movement does not continue behind an open overlay. The editorial page still has its own scroll behavior.
 
-**How it's built.** The root loads `/room/viewer.js` with `renderer-math.js`, `room-config.js` and feature IIFEs under `/room/`. The v6 room loads four same-origin RGBM light atlases and float HDR vertex irradiance for refined cloth and shoes. Baked diffuse lighting remains stable during movement; PBR materials, cat contact, mirrors and the monitor stay live. RGBM decoding preserves straight RGB because alpha stores light magnitude. The viewer culls out-of-view meshes, limits its frame work to 60 Hz on desktop or 30 Hz on compact and touch screens, and redraws mirrors only when needed. `interface.js` manages the Explore menu and closes it as a panel opens; the viewer blocks movement while it is open. Cat, photo, ambience and object scripts coordinate with the panel state, and the object inspector suppresses its cue behind menus and panels. The inspector caches its scene targets and the cats use bounded route data. The approved enclosure stays fixed. `portfolio.js` fetches `/about/` on first story use. `/about/` loads `/js/personal.js` for its native reveals; pricing and ShootSort retain `/js/site.js`. No framework or third-party script is required.
+**How it's built.** The root loads `/room/viewer.js` with `renderer-math.js`, `room-config.js` and feature IIFEs under `/room/`. The desk kit in `workbench.glb` moves with the monitor. The walnut wall, bedside lamp, printer and closet inserts stay fixed. The v6 room loads four same-origin RGBM light atlases and float HDR vertex irradiance for refined cloth and shoes. Baked diffuse lighting remains stable during movement; PBR materials, cat contact, mirrors and the monitor stay live. RGBM decoding preserves straight RGB because alpha stores light magnitude. The viewer culls out-of-view meshes, limits its frame work to 60 Hz on desktop or 30 Hz on compact and touch screens, and redraws mirrors only when needed. `interface.js` manages the Explore menu and closes it as a panel opens; the viewer blocks movement while it is open. Cat, photo, ambience and object scripts coordinate with the panel state, and the object inspector suppresses its cue behind menus and panels. The inspector caches its scene targets and the cats use bounded route data. The approved enclosure stays fixed. `portfolio.js` fetches `/about/` on first story use. `/about/` loads `/js/personal.js` for its native reveals; pricing and ShootSort retain `/js/site.js`. No framework or third-party script is required.
 
 **Steps in execution.**
 
-1. **Load geometry** — Read the curated room GLB, four baked-light atlases and the separate cat GLBs.
+1. **Load geometry** — Read both room GLBs, four baked-light atlases and the separate cat GLBs.
 2. **Navigate** — Render first-person movement, toy hopping, collisions and reflections.
 3. **Open a panel** — Hide game controls, suspend movement, and keep longer copy or settings scrollable.
 4. **Interact** — Use nearby objects, the moving desk, cats, music and light controls.
@@ -238,13 +238,13 @@ IsaacPerez.co is Isaac's personal site: ten public pages of hand-written static 
 
 **In one line.** Curated public 3D assets and a short film ship separately from private references.
 
-**What it does.** The curated v6 room GLB and separate Mimi/Charlie GLBs supply live geometry. Four RGBM diffuse atlases retain baked light on the original surfaces; dense replacement shoes and cloth carry HDR vertex lighting. A short self-hosted walkthrough captures six moving views of this room asset. The original portrait remains on /about/. Original multi-angle room and close-up reference photos are not published as a gallery.
+**What it does.** The curated v6 room, walnut furnishings and separate Mimi/Charlie GLBs supply live geometry. Four RGBM diffuse atlases retain baked light on the original surfaces; dense replacement shoes and cloth carry HDR vertex lighting. The film shows the original room. Five stripped concept renders show the planned layout in a gallery that also works without WebGL. The original portrait remains on /about/. Original multi-angle room and close-up reference photos are not published as a gallery.
 
 **How it's built.** Public assets are committed under `/room/` and fetched same-origin. The photos, editable Blender scene, generation provenance and local reference-panel server remain under git-ignored `docs/room-preview/` or Isaac's Downloads and are never tracked (`.gitignore`). Exact filename case still matters on Vercel; the unlinked old `Resume.pdf` remains withheld.
 
 **Steps in execution.**
 
-1. **Load** — Fetch the room and two cat GLBs from /room/.
+1. **Load** — Fetch the doorway cover, base room, furnishings and two cats from /room/.
 2. **Watch** — Play the optional self-hosted film on request.
 3. **Protect** — Keep source photos and provenance out of the public bundle.
 4. **Verify case** — Check changed asset references against exact filenames.

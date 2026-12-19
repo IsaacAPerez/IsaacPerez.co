@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fbfbfd">
-  <meta name="description" content="Explore Isaac Perez's room from a toy's eye level. Meet Mimi and Charlie, discover his work, and browse the sneaker wall.">
+  <meta name="description" content="Preview Isaac Perez’s plans for his room, then explore the 3D space at toy height with Mimi and Charlie.">
   <meta name="author" content="Isaac Perez">
   <meta property="og:title" content="Isaac Perez — Explore my room">
-  <meta property="og:description" content="A first-person room full of stories, shoes, and two roaming cats.">
+  <meta property="og:description" content="Five views of my next room and a walk through it with Mimi and Charlie.">
   <meta property="og:type" content="website">
   <!-- Direct MP4 for compatible link-preview clients; image remains the fallback. -->
   <meta property="og:video" content="https://isaacperez.co/room/media/room-share-v6.mp4">
@@ -19,33 +19,33 @@
   <meta property="og:image" content="https://isaacperez.co/room/media/room-share-v6.jpg">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="720">
-  <meta property="og:image:alt" content="Actual interactive room with refined shoes, cloth and baked lighting">
+  <meta property="og:image:alt" content="The original interactive room with the sneaker wall and desk">
   <meta property="og:site_name" content="Isaac Perez">
   <meta property="og:locale" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Isaac Perez — Explore my room">
-  <meta name="twitter:description" content="A first-person room full of stories, shoes, and two roaming cats.">
+  <meta name="twitter:description" content="Five views of my next room and a walk through it with Mimi and Charlie.">
   <meta name="twitter:image" content="https://isaacperez.co/room/media/room-share-v6.jpg">
-  <meta name="twitter:image:alt" content="Actual interactive room with refined shoes, cloth and baked lighting">
+  <meta name="twitter:image:alt" content="The original interactive room with the sneaker wall and desk">
   <link rel="canonical" href="https://isaacperez.co/">
   <title>Isaac Perez — Explore my room</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="/room/styles.css">
+  <link rel="stylesheet" href="/room/styles.css?v=7">
   <link rel="stylesheet" href="/room/object-play.css">
   <link rel="stylesheet" href="/room/photo-safari.css">
   <link rel="stylesheet" href="/room/cat-play-ui.css">
   <link rel="stylesheet" href="/room/toy-feedback.css">
-  <script src="/room/room-config.js?v=6.1" defer></script>
+  <script src="/room/room-config.js?v=7" defer></script>
   <script src="/room/portfolio.js" defer></script>
   <script src="/room/monitor-screen.js" defer></script>
   <script src="/room/room-audio.js" defer></script>
-  <script src="/room/interface.js?v=6" defer></script>
+  <script src="/room/interface.js?v=7" defer></script>
   <script src="/room/cat-behaviors.js?v=6" defer></script>
   <script src="/room/mimi.js" defer></script>
   <script src="/room/cat-play.js" defer></script>
   <script src="/room/renderer-math.js" defer></script>
-  <script src="/room/viewer.js?v=6.1" defer></script>
+  <script src="/room/viewer.js?v=7" defer></script>
   <script src="/room/cat-play-ui.js" defer></script>
   <script src="/room/object-play.js" defer></script>
   <script src="/room/photo-safari.js" defer></script>
@@ -56,12 +56,14 @@
 <body>
   <main id="experience">
     <canvas id="room-canvas" tabindex="0" aria-label="First person 3D room. Drag to look. Use W A S D or arrow keys to move. Space jumps at toy height. E uses a nearby object. Escape releases the mouse."></canvas>
+    <img id="room-cover" src="/room/media/concept/doorway.webp" width="1086" height="1448" fetchpriority="high" alt="Concept render of my room from the doorway, with a walnut desk wall beside an olive bed.">
     <header class="topbar">
       <a class="title" href="/about/" aria-label="Read about Isaac Perez"><h1>Isaac's room</h1><p>About Isaac <span aria-hidden="true">↗</span></p></a>
       <button class="actions-toggle" id="actions-toggle" type="button" aria-expanded="false" aria-controls="action-list">Explore <span aria-hidden="true">☰</span></button>
     </header>
     <div class="action-list" id="action-list" role="group" aria-label="Explore room features">
       <p class="action-list-label" aria-hidden="true">In this room</p>
+      <button class="round-button" id="concept-toggle" aria-haspopup="dialog" type="button">Room gallery</button>
       <button class="round-button" id="film-toggle" aria-haspopup="dialog" type="button">Watch the film</button>
       <button class="round-button" id="cat-play-toggle" aria-expanded="false" aria-controls="cat-play-panel" type="button" hidden>Play with the cats</button>
       <button class="round-button ambience-toggle" id="ambience-toggle" aria-expanded="false" aria-controls="ambience" type="button">Music &amp; lights</button>
@@ -113,12 +115,15 @@
     </section>
     <div class="reticle" aria-hidden="true"></div>
     <section class="welcome" id="welcome" aria-labelledby="welcome-title">
-      <p class="eyebrow">A different perspective</p>
+      <p class="eyebrow">Room concept</p>
       <h2 id="welcome-title">Welcome to<br>my corner of the world.</h2>
-      <p>Look around. Get a little closer.<br>There are stories in the everyday things.</p>
+      <p>I’m reworking the room I share with Mimi and Charlie. Come take a look.</p>
       <button class="primary" id="enter-room" disabled>Enter the room <span aria-hidden="true">↗</span></button>
-      <button class="about-link" id="about-isaac" aria-haspopup="dialog">A little about me</button>
-      <a class="about-link" href="/about/">Read the site instead</a>
+      <button class="gallery-link" id="welcome-gallery" aria-haspopup="dialog" type="button">See the five renders <span aria-hidden="true">→</span></button>
+      <div class="welcome-links">
+        <button class="about-link" id="about-isaac" aria-haspopup="dialog">A little about me</button>
+        <a class="about-link" href="/about/">Read the site instead</a>
+      </div>
       <p class="loading" id="loading-status" role="status">Loading the room…</p>
     </section>
     <button class="inspect" id="inspect-object" hidden><kbd>E</kbd> <span>Look closer</span></button>
@@ -148,6 +153,14 @@
         <button data-story="me">Me</button><button data-story="work">Experience</button><button data-story="projects">My company</button>
       </nav>
       <h2 id="object-title"></h2><div id="object-body"></div>
+      <figure id="concept-gallery" hidden>
+        <a id="concept-zoom" target="_blank" rel="noopener" aria-label="Open the full render in a new tab"><img id="concept-image" width="1086" height="1448" alt=""></a>
+        <figcaption>
+          <button type="button" aria-label="Previous render" id="concept-prev">←</button>
+          <div aria-live="polite" aria-atomic="true"><span id="concept-count"></span><strong id="concept-name"></strong></div>
+          <button type="button" aria-label="Next render" id="concept-next">→</button>
+        </figcaption>
+      </figure>
       <div id="portfolio-contact" hidden></div>
     </dialog>
   </main>

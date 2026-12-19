@@ -64,7 +64,7 @@ test('curated room retains its reviewed geometry and bounded runtime payload', (
     sum + model.meshes[node.mesh].primitives.reduce((n, primitive) =>
       n + model.accessors[primitive.indices ?? primitive.attributes.POSITION].count / 3, 0), 0);
   assert.equal(triangles, 1171155);
-  let payload = bytes.length;
+  let payload = bytes.length + fs.statSync(local(config.workbenchUrl)).size;
   assert.equal(Object.keys(manifest.groups).length, 4);
   for (const group of Object.values(manifest.groups)) {
     assert.ok(group.rgbmRange > 1);
@@ -86,4 +86,60 @@ test('public model embeds curated textures and omits private authoring metadata'
     assert.ok(['r4LightGroup', 'r5VertexLight'].includes(key));
   }
   assert.doesNotMatch(JSON.stringify(model), /\/Users\/|\/tmp\/|codex-remote-attachments|r5-private-references/);
+});
+
+test('the walnut room keeps the desktop kit separate from the fixed furnishings', () => {
+  const data = fs.readFileSync(local(config.workbenchUrl));
+  assert.equal(data.toString('ascii', 0, 4), 'glTF');
+  assert.equal(data.readUInt32LE(4), 2);
+  assert.equal(data.readUInt32LE(8), data.length);
+  const bin = 28 + data.readUInt32LE(12);
+  const doc = JSON.parse(data.subarray(20, bin - 8));
+  assert.equal(doc.buffers[0].byteLength, data.length - bin);
+  assert.doesNotMatch(JSON.stringify(doc), /\/Users\/|\/tmp\/|codex-remote-attachments|"uri"/);
+  assert.deepEqual(doc.nodes.map(n => n.name).sort(), [
+    'Walnut | Bedside', 'Walnut | Printer', 'Walnut | Project trays',
+    'Walnut | Slats and shelf light', 'Workbench | Desktop kit'
+  ]);
+  let deskBottom = Infinity;
+  for (const node of doc.nodes) for (const p of doc.meshes[node.mesh].primitives) {
+    const position = doc.accessors[p.attributes.POSITION];
+    if (node.name === 'Workbench | Desktop kit') deskBottom = Math.min(deskBottom, position.min[1]);
+    assert.equal(doc.materials[p.material].extras.r5VertexLight, true);
+    for (const key of ['NORMAL', 'COLOR_0', '_R5_IRRADIANCE']) {
+      assert.equal(doc.accessors[p.attributes[key]].count, position.count, node.name);
+    }
+    assert.equal(doc.accessors[p.attributes._R5_IRRADIANCE].componentType, 5126);
+    const indices = doc.accessors[p.indices];
+    assert.equal(indices.componentType, 5123);
+    assert.equal(indices.count % 3, 0);
+    const start = bin + doc.bufferViews[indices.bufferView].byteOffset;
+    for (let i = 0; i < indices.count; i++) {
+      assert.ok(data.readUInt16LE(start + 2 * i) < position.count, node.name);
+    }
+  }
+  assert.equal(deskBottom, config.desk.max);
+});
+
+test('the gallery ships five stripped WebPs and loads only the doorway in the markup', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const script = fs.readFileSync(local('/room/interface.js'), 'utf8');
+  assert.deepEqual(html.match(/\/room\/media\/concept\/\w+\.webp/g), ['/room/media/concept/doorway.webp']);
+  const directory = '/room/media/concept/';
+  const files = ['bedside', 'charging', 'desk', 'doorway', 'kits'];
+  assert.deepEqual(fs.readdirSync(local(directory)).filter(f => !f.startsWith('.')).sort(), files.map(f => f + '.webp'));
+  for (const file of files) {
+    assert.ok(script.includes("'" + file + "'"), file);
+    const image = fs.readFileSync(local(directory + file + '.webp'));
+    assert.equal(image.toString('ascii', 0, 4), 'RIFF');
+    assert.equal(image.toString('ascii', 8, 12), 'WEBP');
+    assert.equal(image.readUInt32LE(4) + 8, image.length);
+    for (let i = 12; i < image.length;) {
+      const chunk = image.toString('ascii', i, i + 4);
+      assert.ok(!['EXIF', 'XMP ', 'ICCP'].includes(chunk), file + ' contains ' + chunk);
+      const size = image.readUInt32LE(i + 4);
+      i += 8 + size + (size & 1);
+      assert.ok(i <= image.length);
+    }
+  }
 });

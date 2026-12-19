@@ -179,3 +179,54 @@ dialog .panel-heading{background:var(--room-panel)}
  .desk-controls{top:calc(env(safe-area-inset-top) + 121px);left:50%;transform:translateX(-50%);width:min(208px,calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 24px));padding:9px 12px}
  .ambience{top:calc(env(safe-area-inset-top) + 8px);right:calc(env(safe-area-inset-right) + 8px);bottom:calc(env(safe-area-inset-bottom) + 8px);left:calc(env(safe-area-inset-left) + 8px);padding:14px 16px}
 }
+
+/* The doorway study stays visible during WebGL startup and on unsupported devices. */
+#room-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:72% 43%;pointer-events:none}
+.entered #room-cover,#experience:not(.entered) :is(.toolbar,.reticle,.study-note,#ambience-toggle,#concept-toggle){display:none}
+#experience:not(.entered) .action-list-label{display:none}
+.welcome-links{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.welcome-links .about-link{display:inline-flex;align-items:center;margin:0;padding:0;color:var(--room-panel-muted)}
+.gallery-link{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:46px;padding:10px 17px;border:1px solid #d5c7b5;background:#fffaf2;border-radius:12px;color:var(--room-panel-ink);font-weight:600;margin:8px 0 3px}
+.gallery-link span{font-size:18px;line-height:20px}
+.welcome .loading{margin-top:3px}
+@media(min-width:761px) and (pointer:fine){
+ #experience:not(.entered) .action-list{top:28px;right:32px;padding:0;border:none;width:164px}
+ #experience:not(.entered) .welcome{top:auto;bottom:32px;max-height:calc(100svh - 136px);overflow:auto}
+}
+@media(max-width:760px),(pointer:coarse){
+ #experience:not(.entered) #concept-toggle{display:flex}
+ #experience:not(.entered) .welcome{padding:18px 20px}
+ .welcome h2{margin:8px 0}
+ .welcome .primary{margin-top:14px}
+ body:has(#experience) .voice-assistant .voice-launch{top:calc(env(safe-area-inset-top) + 16px);bottom:auto;right:calc(env(safe-area-inset-right) + 126px);justify-content:center;height:48px;min-height:48px;width:48px;padding:0;background:#faf7f1}
+ body:has(#experience) .voice-launch span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ body:has(#experience:is(.menu-open,.photo-open,.ambience-open,.cat-play-open)) .voice-launch{visibility:hidden}
+}
+@media(max-height:560px) and (orientation:landscape){
+ #experience:not(.entered) .welcome{max-width:330px;padding:12px 18px}
+ .welcome h2{font-size:22px;margin:3px 0}
+ .welcome .primary{margin-top:6px}
+ body:has(#experience) .voice-assistant .voice-launch{top:calc(env(safe-area-inset-top) + 10px)}
+}
+
+/* Full portraits retain their framing. Only the selected study needs to load. */
+#object-dialog:has(#concept-gallery:not([hidden])){width:fit-content;max-width:calc(100vw - 20px);max-height:calc(100svh - 20px);padding:12px;border:0;background:#241e19;color:#fffaf2}
+#object-dialog:has(#concept-gallery:not([hidden]))::backdrop{background:rgba(19,14,10,.85)}
+#object-dialog:has(#concept-gallery:not([hidden])) .panel-heading{background:#241e19;margin:0 0 8px;padding:0 2px 0 6px}
+#object-dialog:has(#concept-gallery:not([hidden])) #object-title{display:none}
+#object-dialog:has(#concept-gallery:not([hidden])) :is(#object-kicker,#object-close){color:#fffaf2;margin:0}
+#concept-gallery figcaption{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:12px}
+#concept-gallery figcaption div{text-align:center;font-size:11px;color:#d6c3ad;font-variant-numeric:tabular-nums}
+#concept-gallery strong{display:block;font-size:14px;color:#fffaf2}
+#concept-gallery button,#object-dialog:has(#concept-gallery:not([hidden])) #object-close{border-radius:50%;border:1px solid #ffffff40;width:44px;height:44px;font-size:22px;line-height:1;background:#ffffff0a;color:inherit}
+#concept-gallery button:hover{background:#ffffff24}
+#concept-zoom{display:block;margin:0;cursor:zoom-in}
+#concept-image{display:block;width:min(1086px,calc(100vw - 44px),calc((100svh - 158px)*.75));height:auto;aspect-ratio:3/4;border-radius:12px;object-fit:contain;touch-action:pan-y pinch-zoom}
+@media(max-height:550px) and (orientation:landscape){
+ #object-dialog:has(#concept-gallery:not([hidden])){padding:8px}
+ #object-dialog:has(#concept-gallery:not([hidden])) .panel-heading{position:absolute;top:8px;right:10px;width:168px;padding:0}
+ #concept-gallery{display:flex;align-items:center;gap:12px}
+ #concept-gallery figcaption{width:170px;flex-wrap:wrap;justify-content:space-around}
+ #concept-gallery figcaption div{order:-1;width:100%;margin-bottom:10px}
+ #concept-image{width:min(calc(100vw - 218px),calc((100svh - 40px)*.75))}
+}

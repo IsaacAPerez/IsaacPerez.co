@@ -5,6 +5,7 @@
   // shadow cube. Geometry/navigation remain independent of these lighting passes.
   const canvas = document.getElementById('room-canvas');
   const status = document.getElementById('loading-status');
+  const entrance = document.getElementById('experience');
   if (!canvas) return;
   const config = window.ROOM_CONFIG || {};
   const runtimeMath = window.RoomRendererMath;
@@ -72,7 +73,8 @@
   }
 
   const spawn = { x: 3.74, z: -0.7, yaw: -0.435, ...(config.spawn || {}) };
-  const camera = { x: spawn.x, y: 0.3, z: spawn.z, yaw: spawn.yaw, pitch: -0.04 };
+  const startingPitch = { toy: .26, human: -.04 };
+  const camera = { x: spawn.x, y: 0.3, z: spawn.z, yaw: spawn.yaw, pitch: startingPitch.toy };
   let mode = 'toy', loaded = false, meshes = [], triangleCount = 0, nearId = null;
   const player = { feetY: 0, velocityY: 0, grounded: true, support: 'floor', jumps: 0, landings: 0,
     distance: 0, lastFootstep: 0 };
@@ -99,8 +101,9 @@
     return color.map((value, i) => value * ([1, 1 - .25 * t, 1 - .58 * t][i] / [1, .9125, .797][i]));
   }
   const monitor = { source: null, texture: null, pendingCanvas: null, uploads: 0, version: 0, loaded: false };
-  const deskNames = ['70 inch oak standing desk', 'Desk large mat', 'Keyboard base', 'Keyboard keys', 'Mouse',
-    'Closed laptop', 'Desk catchall', 'Fabric in desk catchall', 'Desk small speaker', 'Desk small speaker.001',
+  const deskNames = ['70 inch oak standing desk', 'Keyboard base', 'Keyboard keys', 'Mouse',
+    'Workbench | Desktop kit', 'R3 | articulated microphone mount', 'R3 | circular panel articulated desk mount',
+    'Circular video panel black housing', 'Circular video panel diffuser',
     'Ultrawide monitor body', 'Ultrawide monitor display', 'Runtime | Monitor screen',
     'Runtime | Desk monitor arm', 'Monitor top light bar', 'Runtime | Desk upper legs', 'Runtime | Desk crossbeam', 'Runtime | Desk controller', 'Runtime | Desk cable tray', 'Runtime | Desk suspended cables'];
   const deskOptions = config.desk || {};
@@ -379,6 +382,15 @@
         if (uBakedMode == 1) {
           vec4 encoded = texture(uBakedTexture, vUV1);
           baked = encoded.rgb * encoded.rgb * encoded.a * uBakedRange;
+          // The original oak, wall and pegboard atlases still include shadows
+          // from removed objects. Preserve texture detail and refresh their fill.
+          if (uSurfaceMode == 3) {
+            float top = smoothstep(-0.5, 1.0, n.y);
+            baked = max(baked, vec3(.50, .38, .27) * (0.48 + top));
+          }
+          if (uSurfaceMode == 4 && vWorld.x > 2.04 && vWorld.x < 3.96
+              && vWorld.y > 1.04 && vWorld.y < 1.86) baked = max(baked, vec3(.43, .39, .33));
+          if (uSurfaceMode == 5) baked = vec3(.25, .22, .18) * (0.75 + 0.25 * n.z);
         }
         float nv = max(dot(n, v), 0.001), alpha = roughness * roughness;
         for (int i = 0; i < 8; i++) {
@@ -423,6 +435,17 @@
         if (uBakedMode > 0) {
           color = directSpecular + base.rgb * (1.0 - metallic) * baked * ambientLevel * ambientTint * mix(1.0, contact, .25)
             + environment * fresnel(nv, f0) * (1.0 - roughness * .55) * ambientLevel + emission;
+        }
+        // Local warm spill follows the room lamp control. Reuse world-space
+        // positions so the same pools of light appear in both live mirrors.
+        if (vWorld.z < -2.0 && vWorld.x < 4.1) {
+          vec3 lamp = vec3(1.854, .92, -3.85) - vWorld;
+          vec3 panel = vec3(3.83, 1.99, -3.825) - vWorld;
+          float bedside = .19 / (.058 + dot(lamp, lamp));
+          float studio = .38 / (.30 + dot(panel, panel));
+          float reach = smoothstep(2.0, 3.5, -vWorld.z) * (1.0 - smoothstep(3.95, 4.1, vWorld.x));
+          float bounce = (bedside + studio) * reach * uRoomLight.y;
+          color += base.rgb * vec3(1.0, .49, .19) * bounce * (1.0 - metallic) * ao;
         }
         if (uUnlit) color = base.rgb + emission;
         // Fixed filmic exposure: protect luminous fixtures without dimming the room.
@@ -549,6 +572,28 @@
     if (objectURL) URL.revokeObjectURL(objectURL);
     return texture;
   }
+  // Keep the lightmapped room intact on disk. Replace only the old props and
+  // apply the new layout before computing bounds, mirror planes and collisions.
+  const retiredProps = new Set([
+    'Closed laptop', 'Desk catchall', 'Fabric in desk catchall', 'Desk large mat',
+    'Desk small speaker', 'Desk small speaker.001', 'Desk pegboard trays and tools',
+    'R3 | Desk small speaker driver and badge', 'R3 | Desk small speaker.001 driver and badge',
+    'Bedside details', 'Bedside tray',
+  ]);
+  function placeFurnishing(name, model) {
+    if (name === 'Desk wall pegboard') {
+      // Scale about the board center and keep the lower edge above the seated display.
+      model[0] = 1.6 / 1.85; model[12] = 3 * (1 - model[0]);
+      model[5] = .56 / .74; model[13] = 1.565 - 1.46 * model[5];
+    } else if (name === 'Closet mirror panel' || name === 'Runtime | Closet mirror surface') {
+      model[14] -= .95;
+    } else if (name === 'R3 | articulated microphone mount' || name === 'R3 | circular panel articulated desk mount'
+        || name === 'Circular video panel black housing' || name === 'Circular video panel diffuser') {
+      model[14] += .125;
+    } else if (name === 'Mouse') {
+      model[13] -= .02;
+    }
+  }
   async function importModel(url, anatomy = false) {
     const imported = [], importedLights = [], samples = [];
     let triangles = 0;
@@ -633,7 +678,8 @@
         const p = transformPoint(model, position.data.subarray(i, i + 3));
         p.forEach((v, axis) => { worldBounds.min[axis] = Math.min(worldBounds.min[axis], v); worldBounds.max[axis] = Math.max(worldBounds.max[axis], v); });
       }
-      imported.push({ name, bounds: worldBounds, originalBounds: { min: worldBounds.min.slice(), max: worldBounds.max.slice() },
+      const fillMode = name === '70 inch oak standing desk' ? 3 : name === 'North wall' ? 4 : name === 'Desk wall pegboard' ? 5 : 0;
+      imported.push({ name, fillMode, bounds: worldBounds, originalBounds: { min: worldBounds.min.slice(), max: worldBounds.max.slice() },
         originalModel: new Float32Array(model), vao, material, model, normal: normalMatrix(model), indexType, count, ceiling, hasTangent: attrs.TANGENT !== undefined, center: transformPoint(model, center),
         cullRadius: Math.hypot(worldBounds.max[0] - worldBounds.min[0], worldBounds.max[1] - worldBounds.min[1],
           worldBounds.max[2] - worldBounds.min[2]) * .5,
@@ -643,6 +689,10 @@
     }
     const visit = (index, parent, parentCeiling = false) => {
       const node = json.nodes[index], model = multiply(parent, nodeMatrix(node));
+      if (url === config.modelUrl && config.workbenchUrl) {
+        if (retiredProps.has(node.name)) return;
+        placeFurnishing(node.name, model);
+      }
       // Overview is a cutaway; first-person modes retain the enclosing geometry.
       const ceiling = parentCeiling || /ceiling|soffit/i.test(node.name || '') || /^(South wall|Bathroom South wall)$/.test(node.name || '');
       if (node.mesh !== undefined) for (const primitive of json.meshes[node.mesh].primitives) addPrimitive(primitive, model, ceiling, node.name || '');
@@ -714,9 +764,16 @@
     }
   }
   async function loadModel() {
-    await loadBakedLighting();
-    const model = await importModel(config.modelUrl || '/room/room-cat-furniture.glb');
+    const [model, addition] = await Promise.all([
+      importModel(config.modelUrl || '/room/room-cat-furniture.glb'),
+      config.workbenchUrl ? importModel(config.workbenchUrl) : null,
+      loadBakedLighting(),
+    ]);
     meshes = model.meshes; lights = model.lights; triangleCount = model.triangles;
+    if (addition) {
+      meshes.push(...addition.meshes);
+      triangleCount += addition.triangles;
+    }
     if (!lights.length) lights = [{ name: 'Window fallback', position: [0.2, 1.75, -1.3], direction: [0, -1, 0], type: 0,
       intensity: 9, color: [0.84, 0.91, 1], range: 0, cones: [1, 0] }];
     lights = lights.slice(0, MAX_LIGHTS).map(light => ({ ...light,
@@ -1146,7 +1203,7 @@
     });
   }
   function reset() {
-    mode = 'toy'; Object.assign(camera, { x: spawn.x, z: spawn.z, y: 0.3, yaw: spawn.yaw, pitch: -0.04 });
+    mode = 'toy'; Object.assign(camera, { x: spawn.x, z: spawn.z, y: 0.3, yaw: spawn.yaw, pitch: startingPitch.toy });
     Object.assign(player, { feetY: 0, velocityY: 0, grounded: true, support: 'floor', distance: 0, lastFootstep: 0 });
     keys.clear(); touchMoves.clear(); syncCameraButtons(); updateProximity(); invalidate();
   }
@@ -1158,7 +1215,11 @@
     if (next === 'overview') Object.assign(camera, { x: 3.5, y: 6.2, z: 2.4, yaw: 0, pitch: -0.95 });
     else {
       camera.y = next === 'toy' ? 0.3 : 1.55;
-      if (wasOverview || wasElevated || !canStand(camera.x, camera.z)) Object.assign(camera, { x: spawn.x, z: spawn.z, yaw: spawn.yaw, pitch: -0.04 });
+      if (wasOverview || wasElevated || !canStand(camera.x, camera.z)) {
+        Object.assign(camera, { x: spawn.x, z: spawn.z, yaw: spawn.yaw, pitch: startingPitch[next] });
+      } else if (camera.pitch === startingPitch.toy || camera.pitch === startingPitch.human) {
+        camera.pitch = startingPitch[next];
+      }
     }
     syncCameraButtons(); updateProximity(); invalidate();
   }
@@ -1291,7 +1352,7 @@
       for (let unit = 0; unit < 5; unit++) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, m.maps[unit] || null); }
       const mirror = !capture && mesh.mirror && mesh.mirror.captures ? mesh.mirror : null;
       const screen = mesh.screen && monitor.loaded;
-      gl.uniform1i(uniforms.SurfaceMode, mirror ? 1 : screen ? 2 : 0);
+      gl.uniform1i(uniforms.SurfaceMode, mirror ? 1 : screen ? 2 : mesh.fillMode || 0);
       gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, mirror ? mirror.target.texture : screen ? monitor.texture : null);
       if (mirror) gl.uniformMatrix4fv(uniforms.SurfaceProjection, false, mirror.viewProjection);
       if (screen) gl.uniform4f(uniforms.DisplayBounds, mesh.bounds.min[0], mesh.bounds.min[1],
@@ -1346,6 +1407,11 @@
   function frame(time) {
     frameId = 0;
     if (document.hidden || destroyed) { lastTime = 0; nextFrameTime = 0; return; }
+    // Prepare one frame for entry, then idle behind the still. The existing
+    // observer invalidates the scene as soon as the entrance class changes.
+    if (entrance && !entrance.classList.contains('entered') && renderedFrames) {
+      lastTime = 0; nextFrameTime = 0; return;
+    }
     // Follow the display clock while limiting work to 60 Hz on desktop and
     // 30 Hz on touch or narrow screens. Keep the fractional phase for 90/144 Hz
     // displays, but never run catch-up frames after a background/slow frame.

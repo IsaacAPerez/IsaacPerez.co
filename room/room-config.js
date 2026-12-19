@@ -5,10 +5,11 @@
   window.ROOM_CONFIG = {
     // Curated Blender fidelity pass with persistent HDR diffuse lighting.
     modelUrl: '/room/room-fidelity-v6.glb',
+    workbenchUrl: '/room/workbench.glb',
     lightingUrl: '/room/lighting/manifest-v6.json',
     entranceDoor: { hinge: [4.005, 1.005], direction: [-.8660254038, .5], width: .835 },
     // Modelled travel; preserves the approved 0.998 m startup position and
-    // clearance beneath the fixed pegboard tray above the desk-mounted screen.
+    // clearance between the monitor and the fixed pegboard.
     desk: { min: .748, max: .998 },
     spawn: { x: 2.96, z: -1.33, yaw: 0 },
     // The open door now occupies the old east-side route point. Include clear
@@ -33,6 +34,7 @@
       { name: 'Chair', minX: 2.58, maxX: 3.35, minZ: -3.45, maxZ: -2.69, minY: 0, maxY: 1.21 },
       { name: 'Shoe collection', minX: .08, maxX: 3.41, minZ: -.4, maxZ: 0, minY: 0, maxY: 2.1 },
       { name: 'Window cabinet', minX: .06, maxX: .44, minZ: -1.59, maxZ: -.97, minY: 0, maxY: .74 },
+      { name: 'Printer cabinet', minX: .06, maxX: .46, minZ: -2, maxZ: -1.59, minY: 0, maxY: 1.37 },
       { name: 'Fan', minX: .77, maxX: 1.03, minZ: -1.04, maxZ: -.78, minY: 0, maxY: .93 },
       { name: 'Bags', minX: 2.52, maxX: 3.35, minZ: -1.14, maxZ: -.6, minY: 0, maxY: .48 },
       // Cats use a conservative AABB; the player uses the oriented leaf above.
