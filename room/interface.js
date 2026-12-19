@@ -244,7 +244,7 @@
     } else document.getElementById('object-body').removeAttribute('aria-busy');
   }
   window.addEventListener('room:ready', function () {
-    enter.disabled = false; status.textContent = 'Ready. Your first visit starts at toy height.';
+    enter.disabled = false; status.textContent = 'Ready. Switch to toy height to hop around.';
     setLightingAvailable(true);
     if (window.RoomPreview && window.RoomPreview.lighting) updateLighting(window.RoomPreview.lighting.state);
     if (window.RoomPreview && window.RoomPreview.desk) updateDesk(window.RoomPreview.desk.state);
@@ -306,7 +306,7 @@
     });
   });
   document.getElementById('reset-view').addEventListener('click', function () {
-    document.querySelectorAll('[data-camera]').forEach(function (item) { item.setAttribute('aria-pressed', String(item.dataset.camera === 'toy')); });
+    document.querySelectorAll('[data-camera]').forEach(function (item) { item.setAttribute('aria-pressed', String(item.dataset.camera === window.ROOM_CONFIG.initialCamera)); });
   });
   function openLinkedSection() {
     var section = {

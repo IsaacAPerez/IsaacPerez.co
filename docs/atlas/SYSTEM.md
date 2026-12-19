@@ -6,7 +6,7 @@ _Question status: **1 open · 8 resolved**._
 
 ## One paragraph
 
-IsaacPerez.co is Isaac's personal site: ten public pages of hand-written static HTML with no package.json, bundler, application build or CI. The root homepage is a first-person, toy-eye-level room based on Isaac's photographs. Visitors explore the bedroom and bathroom, meet Mimi and Charlie, inspect work and sneaker details, control lights and music, and optionally make a three-photo postcard. The room title links to /about/; compact screens group optional activities under Explore while movement and camera controls occupy separate zones. The earlier Me → Experience → My company page remains at /about/ with the original portrait and personal contact; the room reads its content rather than forking the biography. Public scripts, GLBs and the short captured walkthrough live under /room/, while the source/prototype and original reference photos stay outside the deployment under docs/room-preview and in Isaac's Downloads. Pricing, ShootSort and four existing legal pages retain their URLs, alongside new Souvenir and Buckets support pages; /photo redirects to FIRSTUNIT Studios. A voice-only assistant adds bounded spoken turns on the room and about pages through one same-origin Vercel function; it reads public about facts, uses the built-in marin AI voice for the initial public release, and fails closed unless durable budget admission and public activation are configured. A push to main publishes through Vercel's git integration.
+IsaacPerez.co is Isaac's personal site: ten public pages of hand-written static HTML with no package.json, bundler, application build or CI. The root homepage is a first-person, eye-level room based on Isaac's photographs. Visitors explore the bedroom and bathroom, meet Mimi and Charlie, inspect work and sneaker details, control lights and music, and optionally make a three-photo postcard. The room title links to /about/; compact screens group optional activities under Explore while movement and camera controls occupy separate zones. The earlier Me → Experience → My company page remains at /about/ with the original portrait and personal contact; the room reads its content rather than forking the biography. Public scripts, GLBs and the short captured walkthrough live under /room/, while the source/prototype and original reference photos stay outside the deployment under docs/room-preview and in Isaac's Downloads. Pricing, ShootSort and four existing legal pages retain their URLs, alongside new Souvenir and Buckets support pages; /photo redirects to FIRSTUNIT Studios. A voice-only assistant adds bounded spoken turns on the room and about pages through one same-origin Vercel function; it reads public about facts, uses the built-in marin AI voice for the initial public release, and fails closed unless durable budget admission and public activation are configured. A push to main publishes through Vercel's git integration.
 
 ## Decisions locked
 
@@ -45,14 +45,14 @@ IsaacPerez.co is Isaac's personal site: ten public pages of hand-written static 
 
 **In one line.** A first-person visit to Isaac's room, with the preserved personal page one link away.
 
-**What it does.** Explore the bedroom and connected bathroom at toy height. The approved layout uses a 70-inch desk and a queen mattress as scale anchors, with the corrected window cabinet, sneaker wall, desk-mounted monitor and accessible bathroom route. Mimi and Charlie roam, loaf and use their cat furniture. Visitors can inspect objects, read Isaac's existing Me, Experience and company content, raise the desk, adjust lights, play local lo-fi or house music, and make an optional three-shot postcard. The homepage title leads to /about/; compact screens group optional activities under Explore.
+**What it does.** Enter the bedroom at eye level. Switch to toy height or use the overview to explore the connected bathroom. The approved layout uses a 70-inch desk and a queen mattress as scale anchors, with the corrected window cabinet, sneaker wall, desk-mounted monitor and accessible bathroom route. Mimi and Charlie roam, loaf and use their cat furniture. Visitors can inspect objects, read Isaac's existing Me, Experience and company content, raise the desk, adjust lights, play local lo-fi or house music, and make an optional three-shot postcard. The homepage title leads to /about/; compact screens group optional activities under Explore.
 
 **How it's built.** `index.html` owns the public root route and loads same-origin `/room/` scripts, styles and curated media. `/room/viewer.js` renders the static GLB through a small WebGL viewer and supports navigation, collision, reflections, lighting, cats and desk motion. `/room/interface.js` coordinates the Explore menu and story/mood panels with feature-specific cat and photo panels; opening a menu or panel hides the movement HUD and suspends movement. The `Isaac's room` title links to `/about/` for the accessible, readable editorial alternative. Content panels fetch `/about/` rather than duplicating its biography and work copy.
 
 **Steps in execution.**
 
 1. **Load** — Show the entry overlay while the room GLB and cat models load.
-2. **Enter** — Explore from toy height with keyboard/touch controls and optional pointer capture.
+2. **Enter** — Start at eye level with keyboard or touch controls. Switch to toy height to hop.
 3. **Choose** — On compact screens, use Explore for film, cat, music and lighting, or photo activities; camera modes and movement remain in separate zones.
 4. **Inspect** — Use nearby shoes, collectibles, the workstation and cats to open detail panels without controls underneath.
 5. **Play** — Call or pet cats, hop onto furniture, set music and lights, and move the standing desk.
@@ -177,11 +177,11 @@ IsaacPerez.co is Isaac's personal site: ten public pages of hand-written static 
 
 **What it does.** The welcome screen shows the doorway concept. A native WebGL viewer loads the room, furniture and cat GLBs. Separate scripts own cat routes, play interactions, desk movement, mirror and monitor surfaces, object details, original Web Audio music and toy sounds, and the optional photo adventure. The interface script owns the compact Explore menu and coordinates panel visibility so that movement does not continue behind an open overlay. The editorial page still has its own scroll behavior.
 
-**How it's built.** The root loads `/room/viewer.js` with `renderer-math.js`, `room-config.js` and feature IIFEs under `/room/`. The desk kit in `workbench.glb` moves with the monitor. The walnut wall, bedside lamp, printer and closet inserts stay fixed. The v6 room loads four same-origin RGBM light atlases and float HDR vertex irradiance for refined cloth and shoes. Baked diffuse lighting remains stable during movement; PBR materials, cat contact, mirrors and the monitor stay live. RGBM decoding preserves straight RGB because alpha stores light magnitude. The viewer culls out-of-view meshes, limits its frame work to 60 Hz on desktop or 30 Hz on compact and touch screens, and redraws mirrors only when needed. `interface.js` manages the Explore menu and closes it as a panel opens; the viewer blocks movement while it is open. Cat, photo, ambience and object scripts coordinate with the panel state, and the object inspector suppresses its cue behind menus and panels. The inspector caches its scene targets and the cats use bounded route data. The approved enclosure stays fixed. `portfolio.js` fetches `/about/` on first story use. `/about/` loads `/js/personal.js` for its native reveals; pricing and ShootSort retain `/js/site.js`. No framework or third-party script is required.
+**How it's built.** The root loads `/room/viewer.js` with `renderer-math.js`, `room-config.js` and feature IIFEs under `/room/`. The desk kit in `workbench.glb` moves with the monitor. The walnut wall, bedside lamp, printer and closet inserts stay fixed. The room uses four original light atlases, a fifth Cycles bake for the new layout, HDR vertex light and a panoramic reflection from Blender. `cloth.glb` replaces the duvet, pillows and throw. Baked diffuse lighting remains stable during movement; PBR materials, cat contact, mirrors and the monitor stay live. RGBM decoding preserves straight RGB because alpha stores light magnitude. The viewer culls out-of-view meshes, limits its frame work to 60 Hz on desktop or 30 Hz on compact and touch screens, and redraws mirrors only when needed. `interface.js` manages the Explore menu and closes it as a panel opens; the viewer blocks movement while it is open. Cat, photo, ambience and object scripts coordinate with the panel state, and the object inspector suppresses its cue behind menus and panels. The inspector caches its scene targets and the cats use bounded route data. The approved enclosure stays fixed. `portfolio.js` fetches `/about/` on first story use. `/about/` loads `/js/personal.js` for its native reveals; pricing and ShootSort retain `/js/site.js`. No framework or third-party script is required.
 
 **Steps in execution.**
 
-1. **Load geometry** — Read both room GLBs, four baked-light atlases and the separate cat GLBs.
+1. **Load geometry** — Load three room GLBs, five diffuse atlases, a reflection map and the cat GLBs.
 2. **Navigate** — Render first-person movement, toy hopping, collisions and reflections.
 3. **Open a panel** — Hide game controls, suspend movement, and keep longer copy or settings scrollable.
 4. **Interact** — Use nearby objects, the moving desk, cats, music and light controls.
@@ -238,9 +238,9 @@ IsaacPerez.co is Isaac's personal site: ten public pages of hand-written static 
 
 **In one line.** Curated public 3D assets and a short film ship separately from private references.
 
-**What it does.** The curated v6 room, walnut furnishings and separate Mimi/Charlie GLBs supply live geometry. Four RGBM diffuse atlases retain baked light on the original surfaces; dense replacement shoes and cloth carry HDR vertex lighting. The film shows the original room. Five stripped concept renders show the planned layout in a gallery that also works without WebGL. The original portrait remains on /about/. Original multi-angle room and close-up reference photos are not published as a gallery.
+**What it does.** The base room, walnut furnishings, woven bedding and separate cat models supply live geometry. Five diffuse atlases, HDR vertex lighting and a room reflection capture carry Blender lighting into the browser. The film shows the original room. Five stripped concept renders show the planned layout in a gallery that also works without WebGL. The original portrait remains on /about/. Original multi-angle room and close-up reference photos are not published as a gallery.
 
-**How it's built.** Public assets are committed under `/room/` and fetched same-origin. The photos, editable Blender scene, generation provenance and local reference-panel server remain under git-ignored `docs/room-preview/` or Isaac's Downloads and are never tracked (`.gitignore`). Exact filename case still matters on Vercel; the unlinked old `Resume.pdf` remains withheld.
+**How it's built.** Public assets are committed under `/room/` and fetched same-origin. Private photos, editable Blender scenes and intermediate files stay outside the deployed tree. Exact filename case still matters on Vercel; the unlinked old `Resume.pdf` remains withheld.
 
 **Steps in execution.**
 
@@ -341,7 +341,7 @@ Payload shapes are what the design implies, not measured traffic.
 | # | From → To | Packet | Representative payload |
 |---|---|---|---|
 | 1 | L → V | GET / | `{"path":"/","accept":"text/html"}` |
-| 2 | V → L | 200 room homepage | `{"entry":"toy-eye-level","build":"none"}` |
+| 2 | V → L | 200 room homepage | `{"entry":"eye-level","build":"none"}` |
 | 3 | L → C | room styles | `{"sheet":"/room/styles.css"}` |
 | 4 | L → I | room and cat GLBs | `{"base":"/room/"}` |
 | 5 | L → M | room scripts | `{"src":"/room/viewer.js","defer":true}` |

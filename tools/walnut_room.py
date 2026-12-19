@@ -62,42 +62,148 @@ def interior_light(p, n):
     return (key, key * .85, key * .66)
 
 
+def _locker_tag(kit, x, y, z, title):
+    """Brass card pull. Stencil the tiny block letters directly on its insert."""
+    glyphs = {
+        'A': '25755', 'B': '65656', 'C': '34443', 'E': '74647',
+        'I': '72227', 'K': '55655', 'L': '44447', 'N': '57775', 'O': '75557',
+        'P': '75744', 'R': '75655', 'S': '74717', 'T': '72222',
+    }
+    box = kit.extrude
+    box((x - 2, y, z), (5, 49, 163), '977651', 'alloy', 4, 0, 1.6)
+    box((x - 4.6, y, z), (2, 36, 130), '423625', radius=2, axis=0)
+    box((x - 5.5, y, z), (1, 31, 125), 'e5d6b5')
+    for side in (-1, 1):
+        box((x - 5, y, z + 73 * side), (2, 7, 7), 'e5c58c', 'alloy', 3.5, 0, .7)
+    # The closet faces -X. Each bit set is a single outward-facing ink quad.
+    indices = kit.batches['satin'][1]
+    for i, char in enumerate(title):
+        for row, bits in enumerate(glyphs[char]):
+            for col in range(3):
+                if int(bits) & (4 >> col):
+                    h = y + (2 - row) * 4
+                    u = z + ((i - (len(title) - 1) / 2) * 4.5 + col - 1) * 4
+                    a, b, c, d = [kit.vertex((x - 6.3, h + dy, u + dz), (-1, 0, 0), '302e24', 'satin')
+                                  for dy, dz in ((2, -2), (-2, -2), (-2, 2), (2, 2))]
+                    indices.extend((a, b, c, a, c, d))
+
+
+def _canvas_bin(kit, x, y, z, color, label):
+    """Sewn face, bound lid, metal-backed webbing pull and paper stock card."""
+    box = kit.extrude
+    tone = bytes.fromhex(color)
+
+    def shade(factor):
+        return ''.join('%02x' % min(255, round(c * factor)) for c in tone)
+
+    box((x + 171, y, z), (342, 202, 328), color, 'cloth', 9, 0, 3)
+    # Low-frequency variation in the dyed cotton stays visible at a distance.
+    rng = Random(y + z)
+    previous = []
+    for j in range(17):
+        row = []
+        for i in range(25):
+            wave = sin(i * 1.7 - j * 1.05)
+            dye = .99 + .023 * wave + rng.uniform(-.03, .03)
+            p = (x - 1 + .42 * wave, y + j * 11 - 88, z + i * 12.75 - 153)
+            row.append(kit.vertex(p, (-1, 0, 0), shade(dye), 'cloth'))
+        if previous:
+            for a, b, c, d in zip(previous, previous[1:], row[1:], row):
+                kit.batches['cloth'][1].extend((a, b, c, a, c, d))
+        previous = row
+    box((x + 167, y + 94, z), (350, 18, 333), shade(.86), 'cloth', 6, 0, 2)
+    for side in (-1, 1):
+        box((x - 1, y - 1, z + 154 * side), (4, 181, 5), shade(.73), 'cloth')
+        box((x - 1, y + 87 * side, z), (4, 6, 309), shade(.79), 'cloth')
+    # Two leather tabs hold the curved pull away from the bin face.
+    grip = y + 41
+    for side in (-1, 1):
+        off = z + 71 * side
+        box((x - 5, grip, off), (9, 36, 31), '47352a', 'cloth', 5, 0, 1)
+        box((x - 10, grip, off + 6 * side), (3, 8, 8), 'c1a57c', 'alloy', 4, 0, 1)
+        box((x - 18, grip, off - 10 * side), (23, 27, 7), '302620', radius=3, axis=0, bevel=1)
+    box((x - 29, grip, z), (9, 28, 128), '392c23', 'cloth', 5, 0, 2)
+    for side in (-1, 1):
+        kit.line((x - 34, grip + 10 * side, z - 58), (x - 34, grip + 10 * side, z + 58),
+                 1.5, '8e7257', 'cloth')
+    _locker_tag(kit, x - 2, y - 36, z, label)
+
+
 def storage(kit):
     # The right bay is behind the original movable mirror. Keep the three
     # trays inside the door track and light the back less than the fronts.
     box = kit.extrude
+    brass = 'c6a475'
+    ink = '1b1918'
     box((4280, 345, -1725), (428, 686, 820), BLACK)
     for z in (-1925, -1525):
-        box((4056, 358, z), (20, 635, 394), ASH, axis=0, radius=5)
-        box((4040, 600, z), (12, 22, 22), 'bbac96', 'alloy', 11, 0)
+        box((4056, 358, z), (20, 635, 394), ASH, axis=0, radius=5, bevel=2)
+        # Brushed metal backplate and a lathe-turned mushroom knob.
+        for x, diameter, depth, color in ((4045, 37, 4, '837362'), (4041, 14, 8, brass),
+                                          (4037, 27, 7, 'cfbc9d')):
+            box((x, 600, z), (depth, diameter, diameter), color, 'alloy', diameter / 2, 0, 1.5)
     for y in (702, 1080, 1458):
-        box((4275, y, -1725), (398, 28, 784), BLACK)
+        box((4275, y, -1725), (398, 28, 784), BLACK, radius=2, axis=0, bevel=1)
     for z in (-2103, -1725, -1347):
-        box((4275, 1080, z), (398, 734, 28), BLACK)
-    for z, color in ((-1914, '727149'), (-1536, 'cf8a45')):
-        box((4262, 1197, z), (356, 203, 328), color, 'cloth', 10, 0, 3)
-        box((4082, 1244, z), (9, 44, 124), BLACK, radius=18, axis=0)
-        box((4265, 1341, z), (267, 88, 285), '393735', radius=21, axis=0, bevel=9)
-        for offset in (-75, 75):
-            box((4129, 1358, z + offset), (14, 30, 28), 'e6ae47', radius=3, axis=0)
-        box((4285, 1584, z), (320, 222, 332), '363331', 'cloth', 12, 0)
-        box((4121, 1665, z), (15, 33, 44), BLACK, radius=5, axis=0)
+        box((4275, 1080, z), (398, 734, 28), BLACK, radius=2, axis=0, bevel=1)
+    for z, color, label, upper in ((-1914, '73764d', 'CABLES', 'PRINT'),
+                                   (-1536, 'c9874b', 'TOOLS', 'STOCK')):
+        _canvas_bin(kit, 4084, 1196, z, color, label)
+        _canvas_bin(kit, 4124, 1573, z, '464241', upper)
+        # Stacked two-piece field cases. Recessed ribs break the lid reflection.
+        box((4265, 1330, z), (267, 62, 285), '383639', radius=13, axis=0, bevel=6)
+        box((4265, 1360, z), (269, 8, 287), ink, radius=3, axis=0, bevel=1)
+        box((4265, 1376, z), (267, 26, 285), '454244', radius=9, axis=0, bevel=4)
+        for off in (-108, -40, 40, 108):
+            box((4266, 1390, z + off), (208, 4, 14), '535051', radius=6, axis=1, bevel=1)
+        for side in (-1, 1):
+            off = z + 79 * side
+            box((4130, 1356, off), (11, 46, 37), ink, radius=5, axis=0, bevel=2)
+            box((4123, 1353, off), (8, 30, 29), 'd29440', radius=3, axis=0, bevel=2)
+            kit.line((4119, 1366, off - 14), (4119, 1366, off + 14), 5, brass, 'alloy')
+            box((4120, 1339, off), (3, 4, 20), '5b4225')
+        box((4125, 1332, z), (15, 12, 96), ink, radius=5, axis=0, bevel=2)
     for y in (801, 980):
-        box((4108, y, -1914), (54, 169, 340), ASH, radius=5, axis=0)
-        kit.line((4082, y, -1914), (4065, y, -1914), 20, 'dfc9a1', 'alloy')
+        box((4108, y, -1914), (54, 169, 340), ASH, radius=5, axis=0, bevel=2)
+        for side in (-1, 1):
+            z = -1914 + 67 * side
+            box((4080, y + 20, z), (5, 25, 25), '71583f', 'alloy', 12, 0, 1)
+            kit.line((4080, y + 20, z), (4052, y + 20, z), 11, brass, 'alloy')
+        kit.line((4052, y + 20, -1998), (4052, y + 20, -1830), 14, brass, 'alloy')
     for i in range(3):
         y = 726 + i * 112
+        # Exposed ply laminations, shell pulls, and rivets.
         box((4253, y, -1536), (338, 16, 328), BIRCH)
-        box((4090, y + 26, -1536), (18, 58, 328), BIRCH, radius=4, axis=0)
-        box((4080, y + 47, -1536), (5, 22, 66), BLACK, radius=10, axis=0)
+        box((4090, y + 26, -1536), (18, 58, 328), BIRCH, radius=4, axis=0, bevel=2)
+        for h in (2, 49, 52):
+            box((4080, y + h, -1536), (2, 1, 319), 'af815a')
+        box((4079, y + 30, -1536), (6, 28, 112), '63442c', 'alloy', 9, 0, 1)
+        box((4075, y + 31, -1536), (6, 24, 107), ink, radius=8, axis=0, bevel=2)
+        box((4067, y + 39, -1536), (18, 8, 73), '4a403a', 'alloy', 3, 0, 2)
         for direction in (-1, 1):
+            box((4071, y + 31, -1536 + direction * 44), (3, 6, 6), brass, 'alloy', 3, 0, 1)
             box((4246, y + 30, -1536 + direction * 156), (312, 48, 16), BIRCH)
         if i == 1:
-            box((4253, y + 21, -1536), (267, 26, 245), '326458')
+            # Green electronics work mat, screwdriver and three parts cards.
+            box((4253, y + 12, -1536), (267, 8, 245), '326458')
+            for off in (-62, 0, 62):
+                box((4173, y + 34, -1536 + off), (72, 36, 52), '243a3d', radius=4, axis=1)
+                box((4164, y + 58, -1536 + off), (32, 12, 31), ink)
+                for pad in (-12, -4, 4, 12):
+                    box((4147, y + 56, -1536 + off + pad), (8, 8, 4), brass, 'alloy')
+            kit.line((4120, y + 31, -1658), (4120, y + 31, -1582), 21, '9b5731')
+            kit.line((4120, y + 31, -1582), (4120, y + 31, -1440), 6, 'aea593', 'alloy')
         else:
-            for direction in (-1, 1):
-                box((4215, y + 43, -1536 + direction * 69), (213, 65, 126),
-                    '958c7d', 'glass', 8, 0)
+            for side in (-1, 1):
+                z = -1536 + side * 73
+                box((4215, y + 26, z), (213, 36, 133), '7f7567', 'glass', 8, 0, 2)
+                box((4215, y + 45, z), (202, 4, 123), '433d36', radius=6, axis=1)
+                color = 'dfd3b8' if (i == 2) == (side == 1) else '262529'
+                for h in (52, 61, 70):
+                    kit.loop(4165, y + h, z, 46, 10, color, flat=True)
+                box((4121, y + 62, z), (18, 29, 17), '976444', 'cloth', 3, 0)
+                box((4132, y + 61, z + 34), (21, 21, 31), color, radius=5, axis=0)
+                box((4132, y + 61, z + 53), (12, 8, 12), 'b5b4b2', 'alloy', 2, 0)
 
 
 def bedside(kit):

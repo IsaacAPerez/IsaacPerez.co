@@ -6,12 +6,15 @@
     // Curated Blender fidelity pass with persistent HDR diffuse lighting.
     modelUrl: '/room/room-fidelity-v6.glb',
     workbenchUrl: '/room/workbench.glb',
-    lightingUrl: '/room/lighting/manifest-v6.json',
+    textilesUrl: '/room/cloth.glb',
+    lightingUrl: '/room/lighting/manifest-v8.json',
     entranceDoor: { hinge: [4.005, 1.005], direction: [-.8660254038, .5], width: .835 },
     // Modelled travel; preserves the approved 0.998 m startup position and
     // clearance between the monitor and the fixed pegboard.
     desk: { min: .748, max: .998 },
-    spawn: { x: 2.96, z: -1.33, yaw: 0 },
+    initialCamera: 'human',
+    // Just inside the open door. Leave clearance for the approach to the desk.
+    spawn: { x: 3.1, z: -1.28, yaw: -.21, portraitYaw: -.095 },
     // The open door now occupies the old east-side route point. Include clear
     // aisle positions so either cat can start while its peer is already roaming.
     catRoutes: {

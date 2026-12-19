@@ -65,13 +65,27 @@ test('curated room retains its reviewed geometry and bounded runtime payload', (
       n + model.accessors[primitive.indices ?? primitive.attributes.POSITION].count / 3, 0), 0);
   assert.equal(triangles, 1171155);
   let payload = bytes.length + fs.statSync(local(config.workbenchUrl)).size;
-  assert.equal(Object.keys(manifest.groups).length, 4);
+  assert.equal(Object.keys(manifest.groups).length, 5);
+  assert.equal(manifest.version, 8);
+  payload += fs.statSync(local(config.textilesUrl)).size;
+  payload += fs.statSync(local(manifest.reflection.url)).size;
   for (const group of Object.values(manifest.groups)) {
     assert.ok(group.rgbmRange > 1);
     const atlas = fs.readFileSync(local(group.url));
     assert.equal(atlas.toString('ascii', 8, 12), 'WEBP');
     payload += atlas.length;
   }
+  let mobile = payload;
+  for (const name of ['architecture', 'detail']) {
+    const { url, compactUrl } = manifest.groups[name];
+    const compact = fs.readFileSync(local(compactUrl));
+    const size = compact.readUInt32LE(21);
+    assert.equal(compact.toString('ascii', 8, 16), 'WEBPVP8L');
+    assert.equal((size & 16383) + 1, 2048);
+    assert.equal(((size >>> 14) & 16383) + 1, 2048);
+    mobile += compact.length - fs.statSync(local(url)).size;
+  }
+  assert.ok(mobile < payload, 'compact light data must save bandwidth');
   assert.ok(payload < 90 * 1024 * 1024, 'review increases beyond the 90 MiB room budget');
 });
 
@@ -98,8 +112,8 @@ test('the walnut room keeps the desktop kit separate from the fixed furnishings'
   assert.equal(doc.buffers[0].byteLength, data.length - bin);
   assert.doesNotMatch(JSON.stringify(doc), /\/Users\/|\/tmp\/|codex-remote-attachments|"uri"/);
   assert.deepEqual(doc.nodes.map(n => n.name).sort(), [
-    'Walnut | Bedside', 'Walnut | Printer', 'Walnut | Project trays',
-    'Walnut | Slats and shelf light', 'Workbench | Desktop kit'
+    'Walnut | Bedside', 'Walnut | Outlet and vine', 'Walnut | Printer', 'Walnut | Project trays',
+    'Walnut | Slats and shelf light', 'Workbench | Cable basket', 'Workbench | Desktop kit'
   ]);
   let deskBottom = Infinity;
   for (const node of doc.nodes) for (const p of doc.meshes[node.mesh].primitives) {
@@ -141,5 +155,42 @@ test('the gallery ships five stripped WebPs and loads only the doorway in the ma
       i += 8 + size + (size & 1);
       assert.ok(i <= image.length);
     }
+  }
+});
+
+test('Cycles atlas and room reflection have the expected texel layouts', () => {
+  for (const [asset, width, height, range] of [
+    [manifest.groups.studio, 2048, 2048, 8], [manifest.reflection, 1024, 512, 16],
+  ]) {
+    const bytes = fs.readFileSync(local(asset.url));
+    assert.equal(bytes.toString('ascii', 8, 16), 'WEBPVP8L');
+    assert.equal(bytes[20], 0x2f);
+    const size = bytes.readUInt32LE(21);
+    assert.equal((size & 16383) + 1, width);
+    assert.equal(((size >>> 14) & 16383) + 1, height);
+    assert.equal(asset.rgbmRange, range);
+    assert.equal(bytes.readUInt32LE(16) + 20 + (bytes.readUInt32LE(16) % 2), bytes.length);
+  }
+});
+
+test('replacement bedding is self-contained and matches the cat support grid', () => {
+  const glb = fs.readFileSync(local(config.textilesUrl));
+  assert.equal(glb.readUInt32LE(8), glb.length);
+  const doc = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));
+  assert.doesNotMatch(JSON.stringify(doc), /\/Users\/|\/tmp\/|codex-remote-attachments|"uri"/);
+  for (const image of doc.images) assert.ok(image.bufferView !== undefined);
+  for (const mesh of doc.meshes) for (const part of mesh.primitives) {
+    const a = part.attributes;
+    assert.ok(doc.materials[part.material].extras.r5VertexLight);
+    assert.equal(doc.accessors[a._R5_IRRADIANCE].count, doc.accessors[a.POSITION].count);
+    assert.equal(doc.accessors[a._R5_IRRADIANCE].componentType, 5126);
+  }
+  vm.runInNewContext(fs.readFileSync(local('/room/cat-behaviors.js'), 'utf8'), context);
+  const grid = context.window.ROOM_CAT_BEHAVIORS.bedHeightGrid;
+  assert.deepEqual(doc.nodes.map(n => n.name).sort(), Array.from(grid.source_nodes).filter(n => !n.startsWith('Queen mattress')).sort());
+  assert.equal(grid.height_rows.length, grid.z_values.length);
+  for (const row of grid.height_rows) {
+    assert.equal(row.length, grid.x_values.length);
+    assert.ok(row.every(y => y > .6 && y < .9));
   }
 });

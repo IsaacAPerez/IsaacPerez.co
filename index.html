@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fbfbfd">
-  <meta name="description" content="Preview Isaac Perez’s plans for his room, then explore the 3D space at toy height with Mimi and Charlie.">
+  <meta name="description" content="Preview Isaac Perez’s plans for his room, then explore the 3D space at eye level or toy height with Mimi and Charlie.">
   <meta name="author" content="Isaac Perez">
   <meta property="og:title" content="Isaac Perez — Explore my room">
   <meta property="og:description" content="Five views of my next room and a walk through it with Mimi and Charlie.">
@@ -31,21 +31,21 @@
   <title>Isaac Perez — Explore my room</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="/room/styles.css?v=7">
+  <link rel="stylesheet" href="/room/styles.css?v=8">
   <link rel="stylesheet" href="/room/object-play.css">
   <link rel="stylesheet" href="/room/photo-safari.css">
   <link rel="stylesheet" href="/room/cat-play-ui.css">
   <link rel="stylesheet" href="/room/toy-feedback.css">
-  <script src="/room/room-config.js?v=7" defer></script>
+  <script src="/room/room-config.js?v=8" defer></script>
   <script src="/room/portfolio.js" defer></script>
   <script src="/room/monitor-screen.js" defer></script>
   <script src="/room/room-audio.js" defer></script>
-  <script src="/room/interface.js?v=7" defer></script>
-  <script src="/room/cat-behaviors.js?v=6" defer></script>
+  <script src="/room/interface.js?v=8" defer></script>
+  <script src="/room/cat-behaviors.js?v=8" defer></script>
   <script src="/room/mimi.js" defer></script>
   <script src="/room/cat-play.js" defer></script>
   <script src="/room/renderer-math.js" defer></script>
-  <script src="/room/viewer.js?v=7" defer></script>
+  <script src="/room/viewer.js?v=8" defer></script>
   <script src="/room/cat-play-ui.js" defer></script>
   <script src="/room/object-play.js" defer></script>
   <script src="/room/photo-safari.js" defer></script>
@@ -129,12 +129,12 @@
     <button class="inspect" id="inspect-object" hidden><kbd>E</kbd> <span>Look closer</span></button>
     <footer class="toolbar">
       <div class="camera-modes" role="group" aria-label="Camera height">
-        <button data-camera="toy" aria-pressed="true">Toy height</button>
-        <button data-camera="human" aria-pressed="false">Eye level</button>
+        <button data-camera="human" aria-pressed="true">Eye level</button>
+        <button data-camera="toy" aria-pressed="false">Toy height</button>
         <button data-camera="overview" aria-pressed="false">Overview</button>
       </div>
-      <p class="movement-hint"><kbd>W A S D</kbd> move <span>·</span> <kbd>Space</kbd> hop <span>·</span> drag to look</p>
-      <button class="hop-button" id="jump-button" type="button" aria-label="Hop at toy height">Hop</button>
+      <p class="movement-hint"><kbd>W A S D</kbd> move <span id="hop-hint" hidden>· <kbd>Space</kbd> hop </span><span>·</span> drag to look</p>
+      <button class="hop-button" id="jump-button" type="button" hidden aria-label="Hop at toy height">Hop</button>
       <button class="reset" id="reset-view" aria-label="Return to the entrance">↺ <span>Entrance</span></button>
     </footer>
     <p class="mobile-look-hint" aria-hidden="true">Drag the room to look</p>

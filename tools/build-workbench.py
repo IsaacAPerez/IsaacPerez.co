@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate room/workbench.glb with Python 3, without a modelling dependency.
+"""Build the studio furniture with Python 3. Final lighting uses pack-studio.py.
 
 Coordinates below are millimetres from the top's back left corner at full
 standing height. The viewer translates the entire kit with the oak top.
@@ -344,10 +344,18 @@ def tools(kit):
         kit.loop(1506 + 3*i, 65, 382 + 21*i, 42, 5, EDGE)
 
 
-if __name__ == '__main__':
-    from walnut_room import room
+def furnishings():
+    from walnut_room import room, interior_light
+    from walnut_details import details
 
     desktop = Kit('Workbench | Desktop kit', (2111, 998, -4130))
     for build in (devices, project, controls, tools):
         build(desktop)
-    write(Path(__file__).resolve().parents[1] / 'room' / 'workbench.glb', desktop, *room(Kit))
+    return [desktop, *room(Kit), *details(Kit, interior_light)]
+
+
+if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser(description='Create an unbaked furniture preview')
+    parser.add_argument('output', type=Path)
+    write(parser.parse_args().output, *furnishings())
