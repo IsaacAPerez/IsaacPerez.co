@@ -369,7 +369,7 @@ def printer(kit):
     _cabinet_contents(kit)
     _print_station(kit)
     _console(kit)
-    # The existing red desk figures are separate objects in the room shell.
+    # The tumbler and controller holder in walnut_gallery sit on this mat.
     box((327, 744, -1425), (210, 8, 370), ink, radius=8, axis=1, bevel=2)
     box((144, 748, -1330), (146, 16, 146), ink, radius=73, axis=1, bevel=3)
     kit.line((144, 756, -1330), (144, 1385, -1330), 13, ink)

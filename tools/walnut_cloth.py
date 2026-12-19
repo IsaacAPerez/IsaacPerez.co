@@ -74,8 +74,12 @@ class Mesh:
         for i, p in enumerate(points):
             t = Vector(points[min(i + 1, len(points) - 1)]) - Vector(points[max(i - 1, 0)])
             t.normalize()
-            u = t.cross(Vector((0, 0, 1)))
-            if u.length < 0.01:
+            # Transport the section frame around the rounded bed corners.
+            if i:
+                u = u - t * u.dot(t)
+            else:
+                u = t.cross(Vector((0, 0, 1)))
+            if u.length < .01:
                 u = t.cross(Vector((0, 1, 0)))
             u.normalize()
             v = t.cross(u)
@@ -167,8 +171,10 @@ def textile(name):
 
 olive = textile('olive')
 oat = textile('oat')
-ecru = material('Walnut | spun tassels', (0.59, 0.49, 0.345), 0.91)
-thread = material('Walnut | olive piping', (0.075, 0.082, 0.039), 0.92)
+sage = textile('sage')
+ecru = material('Walnut | spun tassels', (.539, .46, .365), .91)
+thread = material('Walnut | sage piping', (0.15, 0.18, 0.10), 0.92)
+binding = material('Walnut | bound edge', (0.09, 0.117, 0.053), 0.91)
 cx = 0.895
 x0 = 0.183
 x1 = 2 * cx - x0
@@ -196,7 +202,15 @@ def top(x, y):
     ]:
         q = (x - X + k * (y - Y) + 0.017 * sin(12 * y)) / w
         ripple += d * (exp(-q * q) - 0.5 * exp(-0.7 * (q - 1.65) ** 2)) * exp(-(((y - Y) / f) ** 2))
-    return 0.656 + 0.028 * t + ripple * (0.24 + 0.76 * t)
+    # Compression at the shoulder turns the edge into a low, uneven roll.
+    # The quilt's irregular gathered channels carry through to the texture.
+    q = (y - 3.44 - .023 * sin(5 * x) - .007 * sin(22 * x)) / .051
+    roll = .026 * exp(-q*q) - .008 * exp(-3 * (q + 1.26)**2)
+    pull = (y - 3.25 + .39 * (x - .92) + .025 * sin(11 * x)) / .034
+    roll += .017 * exp(-pull**2 - ((x - 1.4) / .385)**2)
+    roll += .012 * exp(-((y - 3.06 - .52 * x) / .044)**2 - ((x - .32) / .367)**2)
+    loft = .0009 * cos(2 * pi * y / .054 + .11 * sin(35 * x))
+    return .656 + .03 * t + (1.25 * ripple + roll - loft) * (.24 + .76 * t)
 
 
 def folds(y, v):
@@ -211,11 +225,18 @@ def side(y, sign, a, v):
     x = x0 if sign < 0 else x1
     z = top(x, y) - 0.093 * (1 - cos(a))
     drape = 0.431 + 0.016 * sin(14 * y) + 0.011 * sin(28 * y + 1 + sign) + 0.006 * sin(y * 47)
-    return x + sign * (0.093 * sin(a) + folds(y, v)), z - v * drape
+    # Two opposing pleats pull outwards where the skirt hangs free. Keep
+    # the inner valleys clear of the frame at the foot of the bed.
+    q = (y - 2.176 - .089 * v) / (.016 + .016 * v)
+    p = (y - 3.268 + .12 * v) / (.028 + .012 * v)
+    pleat = .029 * exp(-q*q) + .021 * exp(-p*p) - .012 * exp(-(q-1.58)**2)
+    billow = max(-.014, folds(y, v) + v * pleat)
+    drape += .025 * sin(5 * y + .2) + .019 * sin(3 * y + sign)
+    return x + sign * (.093 * sin(a) + billow), z - v * drape
 
 
 def make_duvet():
-    U, V = 94, 110
+    U, V = 106, 132
 
     def edge(i, j, a, v, travel):
         sign = -1 if i == 0 else 1 if i == U else 0
@@ -233,6 +254,10 @@ def make_duvet():
             # Drop over the rounded edge and continue in front of the storage bin.
             d = smooth((x - 0.2) / 0.18) * smooth((1.31 - x) / 0.18) * smooth(v / 0.6)
             y -= shift + folds(x, v) * 0.85 * (1 - 0.58 * d) + 0.035 * d
+            # Gather the spare width into hanging corner pleats.
+            q = (1.57 - x - .096 * v) / (.021 + .011 * v)
+            y -= v * (.034 * exp(-q*q) - .015 * exp(-(q - 1.64)**2))
+            z -= .017 * v * sin(8 * x + .2)
             w -= travel
         if j == V:
             y += 0.002 * sin(a)
@@ -242,10 +267,12 @@ def make_duvet():
             k = max(0, 1 - min(i, U - i) / 5 - j / 5)
             y += k * k * shift * 0.115
             x -= (1 if i > U / 2 else -1) * k * k * shift * 0.115
-            z -= k * v * 0.046
+            z -= k * v * .061
         if j == V or sign:
             z += smooth((j - V + 6) / 6) * 0.28 * v
-        return (x, y, z), (u / 0.176, w / 0.176)
+        # The warp deflects towards the diagonal tension creases.
+        w += .006 * sin(9 * u + 4 * w) + .002 * sin(13 * w + 6 * u)
+        return (x, y, z), (u / .216, w / .216)
 
     # Retain the top and side vertices at the roll for a continuous smooth normal.
     vs = []
@@ -277,12 +304,13 @@ def make_duvet():
         previous = nextloop
     mesh = Mesh()
     mesh.add(vs, fs, olive, True, uvs)
+    mesh.sweep([vs[i] for i in previous], .003, binding, 5)
     install(mesh, 'Olive duvet with edge drape')
 
 
 def make_throw():
     # A folded throw spans the width, with two visible bound hems and tassels.
-    U, V = 136, 42
+    U, V = 144, 48
 
     def throw(i, j):
         orient = 1 if i >= U / 2 else -1
@@ -295,26 +323,43 @@ def make_throw():
         attr = s + (t * 0.13 + 0.24 * v) * orient
         b = j / V
         y = (
-            2.265
-            + 0.604 * b
+            2.277
+            + .588 * b
+            - .048 * (attr - .5)
+            + .024 * sin(7 * attr + .9 * b)
             + 0.018 * sin(4 * attr)
             + 0.006 * sin(17 * attr + 1)
             + 0.0038 * sin(22 * attr + 9 * b)
         )
         dx = 0.0055 * sin(22 * y + v + attr) + 0.0018 * sin(66 * y + v)
         crown = (
-            0.016
-            + 0.002 * sin(26 * y + 9 * attr)
+            .017
+            + .002 * sin(26 * y + 9 * attr)
             + 0.0018 * sin(53 * y - 3 * attr)
             + 0.002 * cos(45 * attr + 18 * y)
         )
-        crown += 0.003 * exp(-(((b - 0.03) / 0.03) ** 2)) + 0.003 * exp(-(((b - 0.97) / 0.03) ** 2))
+        # A few asymmetric crests interrupt the weight of the folded
+        # throw. Each roll dies away before reaching a bound selvage.
+        r = b - .69 + .115 * sin(6 * attr + .32) + .026 * cos(11 * attr)
+        r2 = b - .43 + .63 * (attr - .73) + .035 * sin(15 * attr)
+        r3 = b - .32 - .53 * (attr - .15)
+        crest = (
+            .045 * exp(-(r / .074)**2 - ((attr - .34) / .33)**2)
+            + .032 * exp(-(r2 / .065)**2 - ((attr - .73) / .23)**2)
+            + .024 * exp(-(r3 / .062)**2 - ((attr - .15) / .29)**2)
+        )
+        crest += .029 * exp(-((b - .78 - .088 * v) / .062)**2) * v
+        crest += .031 * exp(-((b - .35 + .071 * v) / .069)**2) * v
+        at_edge = smooth(min(b, 1-b) / .085)
+        crown = .010 + (crown + crest * 1.18 - .010) * at_edge
+        crown += .0055 * exp(-((min(b, 1-b) - .041) / .027)**2)
         z = top(x, y) + crown
         if q > 0:
-            xp, zp = side(y, orient, a, 0.61 * v)
-            x = xp + orient * (crown * sin(a) + v * dx)
+            drop = .64 * v * (1 - .068 * cos(11 * b + 1) - .078 * sin(5 * b + 2))
+            xp, zp = side(y, orient, a, drop)
+            x = xp + orient * (crown * sin(a) + v * dx * at_edge)
             z = zp + crown * cos(a) - v * (0.009 * sin(14 * y + 1) + 0.003 * sin(41 * y))
-        return (x, y, z), ((s * (x1 - x0) + orient * (a * 0.109 + v * 0.27)) / 0.156, (b * 0.604) / 0.156)
+        return (x, y, z), ((s * (x1 - x0) + orient * (a * 0.109 + v * 0.27)) / 0.156, (b * .588) / .156)
 
     vs = []
     fs = []
@@ -338,60 +383,100 @@ def make_throw():
         for i, p in enumerate(pts):
             t = Vector(pts[min(i + 1, U)]) - Vector(pts[max(0, i - 1)])
             n = Vector((-t.z, 0, t.x)).normalized()
-            hem.append(tuple(Vector(p) - 0.0075 * n))
-        mesh.sweep(hem, 0.0046, ecru, 6)
+            hem.append(tuple(Vector(p) - 0.004 * n))
+        mesh.sweep(hem, .0031, ecru, 5)
+
+    # Roll a narrow welt into each selvage. Use actual surface normals so
+    # the braid follows the cloth over the corners and over each crease.
+    def welt(i, j):
+        def at(a, b):
+            return Vector(vs[min(V, max(0, b)) * (U + 1) + min(U, max(0, a))])
+
+        dt = at(i + 1, j) - at(i - 1, j)
+        db = at(i, j + 1) - at(i, j - 1)
+        return tuple(at(i, j) + .001 * dt.cross(db).normalized())
+
+    for j in (2, V-2):
+        mesh.sweep([welt(i, j) for i in range(U + 1)], .00175, ecru, 5)
     rng = random.Random(363)
     for i in [0, U]:
         sign = 1 if i > 0 else -1
-        mesh.sweep([throw(i, j)[0] for j in range(V + 1)], 0.004, ecru, 5)
-        for n in range(34):
-            b = (n + 0.5) / 34
+        mesh.sweep([throw(i, j)[0] for j in range(V + 1)], .004, ecru, 5)
+        for inset in (1, 2):
+            mesh.sweep([welt(i - sign*inset, j) for j in range(V + 1)], .0017, ecru, 4)
+        # Gather each fringe into a knot, then let the ends separate and
+        # twist. Unequal lengths break up the silhouette against the duvet.
+        for n in range(31):
+            b = (n + .5) / 31
             x, y, z = throw(i, b * V)[0]
-            drift = 0.008 * sin(15 * b) + rng.uniform(-0.005, 0.005)
-            length = 0.07 + rng.uniform(-0.009, 0.007)
-            points = []
-            for t in [0, 0.085, 0.2, 0.24, 0.51, 0.74, 1]:
-                points.append(
-                    (
-                        x + sign * (0.005 * sin(t * 2) + 0.004 * t),
-                        y + drift * t + 0.002 * sin(t * 5),
-                        z - t * length,
-                    )
-                )
-            mesh.sweep(points, [0.005, 0.003, 0.0054, 0.0055, 0.0048, 0.005, 0.0041], ecru, 6)
+            drift = .008 * sin(15 * b) + rng.uniform(-.005, .005)
+            length = .087 + rng.uniform(-.011, .008)
+            angle = rng.uniform(-1.8, .94)
+            points = [(x + sign * .004*t, y + drift*t, z - t * length)
+                      for t in (0, .105, .178, .237, .278)]
+            mesh.sweep(points, [.007, .0037, .0069, .0061, .0039], ecru, 6)
+            for strand in (-1, 0, 1):
+                tail = []
+                offset = rng.uniform(-.009, .009)
+                for t in (.244, .38, .63, .83, 1):
+                    fan = (.002 + .006 * t) * strand
+                    tail.append((
+                        x + sign * (.018*t + fan * sin(1.82 * t + angle)),
+                        y + drift*t + fan * cos(1.82 * t + angle),
+                        z - t * length + offset * t * t,
+                    ))
+                mesh.sweep(tail, [.0023, .0029, .0026, .0024, .0019], ecru, 4)
     install(mesh, 'Grey quilt rumpled across foot')
 
 
 def make_pillow(index, name):
-    cx = 0.498 + 0.756 * index
-    cy = 3.799
-    angle = 0.039 if index else -0.042
+    cx = .498 + .76 * index
+    cy = 3.789 + .043 * index
+    angle = .026 if index else -.038
+    tilt = .463 if index else .392
     mesh = Mesh()
-    N = 40
+    N = 48
 
     def pillow(u, v, upper=True):
-        x = 0.365 * u * (1 - 0.041 * abs(v) ** 8)
-        y = 0.246 * v * (1 - 0.037 * abs(u) ** 8)
-        loft = max(0, (1 - u * u) * (1 - v * v)) ** 0.54
+        # Flared corners and a stitched perimeter, soft at the middle of
+        # each edge. Rotate both halves about the same local seam plane.
+        x = .365 * u * (.961 + .039 * v**4)
+        y = .236 * v * (.974 + .026 * u**6)
+        loft = max(0, (1 - u*u) * (1 - v*v)) ** .465
         edge = max(abs(u), abs(v))
-        w = smooth((edge - 0.38) / 0.61)
-        crease = w * (
-            0.004 * sin(27 * u + 6 * v + index) * sin(19 * v - 6 * u)
-            + 0.003 * sin(33 * v + 7 * u - index)
-            + 0.002 * sin(39 * u - 5 * v)
+        tension = smooth((edge - .52) / .49)
+        corner = u**4 * v**4
+        ripple = (
+            .005 * sin(16*u + 9*v + index)
+            + .003 * cos(31*u - 5*v)
+            + .003 * sin(27*v - 4*u + index)
         )
-        pucker = (
-            (
-                0.017 * exp(-((u - 0.22) ** 2 + (v + 0.05) ** 2) / 0.11)
-                + 0.006 * exp(-(((v + 0.48 - 0.23 * sin(3 * u)) / 0.15) ** 2))
-            )
-            if upper
-            else 0
-        )
-        z = 0.767 + (0.124 if upper else -0.112) * loft + v * 0.053 + crease - pucker
-        z = max(z, top(cx + x, cy + y) - 0.0006)
-        return cx + x * cos(angle) - y * sin(angle), cy + x * sin(angle) + y * cos(angle), z
-
+        crease = 0
+        # Pinch folds radiate in from the seam. Keep the inner quarter
+        # plump so each depression has a corresponding shoulder.
+        for side, scale in ((-1, .76), (1, 1)):
+            d = 1 - v * side
+            for q, k in ((-.7, -.52), (-.43, .28), (.36, .46), (.79, .65)):
+                f = (u - q - .09 * index + k * d) / (.028 + .056 * d)
+                crease += .018 * scale * exp(-f*f - (d / .24)**2)
+            d = 1 - u * side
+            f = (v + .38 + index * .17 - .65 * d) / (.052 + .08 * d)
+            crease += .024 * exp(-f*f - (d / .29)**2)
+        # Pinch the far corner of the tucked front edge.
+        crease += .013 * exp(-((u - .7 + .38 * (v + 1)) / .048)**2 - ((v + .82) / .26)**2)
+        pucker = .014 * exp(-((u - .22 + .38 * index)**2 + (v + .11)**2) / .125)
+        fill = .134 * loft - (crease + pucker) * smooth(9 * (1-edge))
+        if not upper:
+            fill = -.115 * loft
+        fill += ripple * tension + .018 * corner * sin(2*u - v + index)
+        z = .788 + .009 * index + y * sin(tilt) + fill * cos(tilt)
+        z -= .025 * (1 - u*u) * smooth((-v - .76) / .24)
+        y = y * cos(tilt) - fill * sin(tilt)
+        X = cx + x * cos(angle) - y * sin(angle)
+        Y = cy + x * sin(angle) + y * cos(angle)
+        # Flatten the underside against actual local bedding, including
+        # the rotated corners, and keep the bottom seam above the cotton.
+        return X, Y, max(z, top(X, Y) + .0018 + .003 * tension)
     for upper in [True, False]:
         vs = [pillow(i / N * 2 - 1, j / N * 2 - 1, upper) for j in range(N + 1) for i in range(N + 1)]
         uv = [(i / N * 4.2, j / N * 3) for j in range(N + 1) for i in range(N + 1)]
@@ -401,14 +486,14 @@ def make_pillow(index, name):
                 k = j * (N + 1) + i
                 q = (k, k + 1, k + N + 2, k + N + 1)
                 fs.append(q if upper else tuple(reversed(q)))
-        mesh.add(vs, fs, olive, True, uv)
+        mesh.add(vs, fs, sage, True, uv)
     pts = (
         [pillow(i / N * 2 - 1, -1) for i in range(N + 1)]
         + [pillow(1, j / N * 2 - 1) for j in range(1, N + 1)]
         + [pillow(1 - i / N * 2, 1) for i in range(1, N + 1)]
         + [pillow(-1, 1 - j / N * 2) for j in range(1, N + 1)]
     )
-    mesh.sweep(pts + [pts[0]], 0.0026, thread, 6)
+    mesh.sweep(pts, .0029, thread, 6)
     install(mesh, name)
 
 
@@ -426,6 +511,9 @@ def tree(o):
 
 
 duvet, blanket = map(tree, objects[:2])
+pillows = list(map(tree, objects[2:]))
+assert not pillows[0].overlap(pillows[1]), 'Pillows overlap'
+assert not any(duvet.overlap(p) for p in pillows), 'Pillows intersect duvet'
 assert not duvet.overlap(blanket), 'Throw intersects duvet'
 for target in [
     'Queen mattress 1.524 x 2.032 metres',
@@ -481,7 +569,7 @@ def bake_and_export():
     scene.render.bake.use_pass_indirect = True
     strengths = {
         node: node.inputs['Strength'].default_value
-        for m in (oat, olive)
+        for m in (oat, olive, sage)
         for node in m.node_tree.nodes
         if node.type == 'NORMAL_MAP'
     }

@@ -3,6 +3,8 @@ import json
 from pathlib import Path
 from math import radians
 import bpy
+import bmesh
+from walnut_gallery import replaced
 from mathutils import Matrix
 
 PLAN = json.loads((Path(__file__).resolve().parents[1] / 'room/plan.js').read_text()
@@ -45,20 +47,19 @@ def apply(objects):
     frame = objects['R4 | entrance jamb stops and casing']
     frame.matrix_world = (Matrix.Translation((2.83, door['wall'] + 4, 0)) @
                           Matrix.Rotation(radians(-90), 4, 'Z') @ frame.matrix_world)
-    # Material batches mix items on multiple shelves. Leave the desk and
-    # passage figures alone when moving the sneaker wall and window cabinet.
+    # Several shelves and the keychain board share the original material batches.
     for obj in list(objects):
         if not obj.name.startswith('Detail | Material batch |'):
             continue
-        inverse = obj.matrix_world.inverted()
-        for vertex in obj.data.vertices:
+        # Retain the other occupants of these shared material batches.
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        remove = []
+        for vertex in bm.verts:
             p = obj.matrix_world @ vertex.co
-            if p.y < .5:
-                p.x *= PLAN['shoeScale']
-                p.y += door['wall']
-            elif p.x < .6 and .6 < p.y < 2:
-                p.y = 1.6 + (p.y - 1.546) * .78
-            else:
-                continue
-            vertex.co = inverse @ p
+            if replaced(p.x, p.z, -p.y):
+                remove.append(vertex)
+        bmesh.ops.delete(bm, geom=remove, context='VERTS')
+        bm.to_mesh(obj.data)
+        bm.free()
     bpy.context.view_layer.update()

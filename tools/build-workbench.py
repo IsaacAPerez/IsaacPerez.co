@@ -159,6 +159,8 @@ def write(path, *kits):
             rough, metal, light = kit.finishes[name]
             material = dict(name=name, extras={'r5VertexLight': True},
                             pbrMetallicRoughness=dict(roughnessFactor=rough, metallicFactor=metal))
+            if kit.name == 'Atelier | Suspension' or name == 'clear':
+                material.update(doubleSided=True, alphaMode='BLEND')
             if light:
                 material['emissiveFactor'] = light
             materials.append(material)
@@ -348,11 +350,15 @@ def furnishings():
     from walnut_room import room, interior_light
     from walnut_details import details
     from room_entry import architecture
+    from walnut_gallery import gallery
+    from walnut_shoes import shoes
+    from walnut_chair import chair
 
     desktop = Kit('Workbench | Desktop kit', (2111, 998, -4130))
     for build in (devices, project, controls, tools):
         build(desktop)
-    return [desktop, *room(Kit), *details(Kit, interior_light), *architecture(Kit, interior_light)]
+    return [desktop, *room(Kit), *details(Kit, interior_light), *architecture(Kit, interior_light),
+            *chair(Kit), *gallery(Kit), *shoes(Kit)]
 
 
 if __name__ == '__main__':

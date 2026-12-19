@@ -146,7 +146,7 @@ def furniture():
     settings.target = 'VERTEX_COLORS'
     results = {}
     for obj in scene.objects:
-        if not obj.get('kit') or obj['finish'] in ('cyan','strip','opal'):
+        if not obj.get('kit') or obj['finish'] in ('cyan','strip','opal','pearl'):
             continue
         mesh = obj.data
         attr = mesh.color_attributes.new(name='Baked', type='FLOAT_COLOR', domain='CORNER')

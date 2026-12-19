@@ -85,9 +85,39 @@
         }
       }
     }
+    if (objects.some(function (o) { return o.name === 'Atelier | Gallery'; })) {
+      // Bounds in metres follow the display bases in walnut_gallery.py. Each
+      // shelf faces a different way. Aiming between figures leaves the cue off.
+      function figure(id, title, min, max, normal, description) {
+        result.push(target('shelf-' + id, 'collectible', title, min, max, normal, { description: description }));
+      }
+      var wall = [0, 0, -1], windowSide = [1, 0, 0];
+      figure('goblin', 'Green Goblin', [.284, 2.184, -.8], [.55, 2.54, -.54], wall,
+        'The swept-back helmet at the window end of the shelf. Look for the gold lenses under the ridges.');
+      figure('armour', 'Iron Man bear', [.673, 2.214, -.703], [.835, 2.503, -.605], wall,
+        'The gold faceplate and arc reactor pick up the light from the top of the case.');
+      figure('venom', 'Venom bear', [.949, 2.214, -.729], [1.111, 2.503, -.605], wall,
+        'The black bear in the middle has a white spider, pointed teeth and a curled red tongue.');
+      figure('spider-bear', 'Spider-Man bear', [1.225, 2.214, -.710], [1.387, 2.503, -.605], wall,
+        'The small red and blue bear wears the same web pattern as the larger figure by the poster.');
+      figure('mask', 'Spider-Man mask', [1.519, 2.184, -.76], [1.721, 2.526, -.55], wall,
+        'The raised web lines wrap around the mask and meet between the two lenses.');
+      figure('doom', 'Doctor Doom', [1.845, 2.064, -.803], [2.093, 2.286, -.61], wall,
+        'A dark green hood frames the metal mask. The crossed gauntlets sit just above the tall cases.');
+      figure('plate', 'The plate holder', [2.183, 1.308, -.781], [2.467, 1.813, -.598], wall,
+        'The large Spider-Man bear holds a custom FIRST plate in this version of the room.');
+      figure('small-bust', 'Spider-Man bust', [2.682, 1.308, -.742], [2.824, 1.548, -.59], wall,
+        'The small bust sits at the end of the low cases by the entrance.');
+      figure('crouch', 'Spider-Man miniature', [2.55, 2.105, -4.054], [2.651, 2.204, -3.97], [0, 0, 1],
+        'The crouching figure fits between the bust and Gengar on the workstation shelf.');
+      figure('tumbler', 'Spider-Man tumbler', [.251, .748, -1.387], [.363, .981, -1.232], windowSide,
+        'A tiny Spider-Man hangs from the bent straw above the city skyline.');
+      figure('controller', 'Controller holder', [.269, .748, -1.597], [.41, .94, -1.44], windowSide,
+        'The open hands on this figure support a controller beside the printer.');
+    }
     if (/Desk collectible shelf/.test(names)) {
       result.push(target('shelf-spider-man', 'collectible', 'Spider-Man bust', [2.3765, 2.11, -4.086], [2.5235, 2.358, -3.96], [0, 0, 1],
-        { description: 'The brick-built Spider-Man bust on the shelf above the workstation.' }));
+        { description: 'The red and blue Spider-Man bust on the shelf above the workstation.' }));
       result.push(target('shelf-gengar', 'collectible', 'Gengar', [2.656, 2.109, -4.1], [2.904, 2.334, -3.964], [0, 0, 1],
         { description: 'The purple Gengar plush beside the lucky cat.' }));
       result.push(target('shelf-lucky-cat', 'collectible', 'Lucky cat', [2.923, 2.112, -4.077], [3.071, 2.344, -3.96], [0, 0, 1],

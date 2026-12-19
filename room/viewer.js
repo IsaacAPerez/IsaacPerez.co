@@ -486,7 +486,7 @@
         } else if (uSurfaceMode == 17 || uSurfaceMode == 18 || uSurfaceMode == 19) {
           roughness = .176;
           metallic = .06;
-          base.rgb = vec3(.73,.715,.677);
+          base.rgb = vec3(.73,.79,.83);
         }
         float ao = (uMapMask & 16) != 0 ? mix(1.0, texture(uOcclusionTexture, uv(4)).r, uOcclusionStrength) : 1.0;
         vec2 floorUV = (vWorld.xz - vec2(-0.2, -5.0)) / vec2(7.6, 5.4);
@@ -518,12 +518,30 @@
         }
         if (uSurfaceMode == 17 || uSurfaceMode == 18 || uSurfaceMode == 19) {
           baked = vec3(.62,.68,.76)*(.58+.45*abs(n.y));
+          if (uSurfaceMode == 18 && n.y > .6 && vWorld.y < (vWorld.x < 1.978 ? 1.97 : 1.2)) {
+            float along = fract((vWorld.x/.86-.075)/.37);
+            float across = min(abs(vWorld.z+.755),abs(vWorld.z+.626));
+            vec2 e = vec2(max(0.,abs(along-.5)-.27)*.317,across);
+            float shadow = exp(-dot(e,e)*308.);
+            base.rgb *= 1.-.92*shadow;
+            base.a += .49*shadow;
+            baked *= 1.-.88*shadow;
+          }
           if(uSurfaceMode == 19) {
             vec2 cell = vec2((vWorld.x / .86 - .075)/.37,(vWorld.y-.075)/.248);
             vec2 rim = min(fract(cell),1.-fract(cell));
             float edge = 1.-smoothstep(.008,.026,min(rim.x,rim.y));
-            base.a += .37*edge+.15*pow(1.-abs(dot(n,v)),2.);
-            baked += .72*edge;
+            // Light catches on the little rounded finger pulls. A shallow
+            // bevel leaves a different highlight above and below the slot.
+            vec2 slot = vec2((fract(cell.x)-.5)*.3182,(fract(cell.y)-.837)*.248);
+            vec2 nearest = slot-clamp(slot,vec2(-.021,-.006),vec2(.021,.006));
+            float d = length(nearest);
+            float aa = max(.0006,fwidth(d));
+            float lip = 1.-smoothstep(.0006,.0016+aa,abs(d-.0065));
+            lip *= min(1.,.0016/aa);
+            float shine = max(0.,dot(nearest,vec2(-.41,.87))/max(d,.001));
+            base.a += .47*edge+.17*pow(1.-abs(dot(n,v)),2.)+.46*lip;
+            baked += 1.16*edge+lip*(.31+1.82*shine);
           }
         }
         if (uSurfaceMode == 6) {
@@ -538,21 +556,53 @@
           baked *= .83+.21*t;
         }
         if (uSurfaceMode == 23) {
-          // Occlusion from the lip, sides and top of each clear case.
+          // The clear bins transmit most light. Occlude the back shoe, the
+          // contact with the shelf and the edges under the moulded lip.
           vec2 cell = fract(vec2((vWorld.x/.86-.075)/.37,(vWorld.y-.075)/.248));
           float edge = min(cell.x,1.-cell.x);
-          float mask = smoothstep(0.,.2,edge) * smoothstep(.0,.25,cell.y);
-          baked *= (.62+.56*mask) * (.8+.34*max(0.,n.y));
+          float shade = smoothstep(0.,.12,edge) * smoothstep(.015,.18,cell.y);
+          baked *= (.49+.51*shade) * (.66+.39*smoothstep(.613,.815,-vWorld.z));
+          vec2 stitch = vWorld.xy + vWorld.zz * vec2(.47,.73);
+          vec2 fleck = texture(uInteriorTexture,stitch*5.1).gb - .5;
+          float knit = smoothstep(.76,.89,roughness);
+          float grainScale = mix(.26,.8,knit);
+          base.rgb *= 1. + fleck.x * grainScale;
+          roughness = clamp(roughness - .09 + fleck.y * .23,.27,.96);
+          n = normalize(n + vec3(fleck.xy,fleck.x * -.5)*(.26*grainScale));
         }
         if (uSurfaceMode == 26) {
-          // The weave of the grey mesh is much smaller than a pixel at the
-          // door. Tint the translucent fibres and keep the dark seat pan.
-          if (base.a < .95) {
-            base.rgb = mix(base.rgb,vec3(.39,.385,.345),.64);
-            base.a = clamp(.1+base.a*1.24,.16,.91);
-          }
-          float key = max(0., dot(n, normalize(vec3(-1.,.7,.24))));
-          baked *= vec3(.68,.72,.76) + vec3(.56,.61,.7)*key + vec3(.48,.3,.14)*max(0.,-n.z);
+          // A softer clear coat on the moulded rim and the wheel hubs.
+          roughness *= .8;
+        }
+        if (uSurfaceMode == 30) {
+          // The seat curves down at the front. Use its short arc in the
+          // weave mapping and integrate distant threads to avoid moire.
+          bool seat = vWorld.y < .59;
+          float along = seat ? vWorld.z + .33*vWorld.y : vWorld.y + .18*vWorld.z;
+          vec2 uv = vec2(vWorld.x,along)*vec2(318.,410.);
+          vec2 blur = fwidth(uv);
+          vec2 thread = smoothstep(vec2(.21),vec2(.42),abs(fract(uv)-.5));
+          thread = mix(thread,vec2(.37,.32),smoothstep(vec2(.27),vec2(1.16),blur));
+          float reinforcement = seat ? .5 : smoothstep(.014,.045,.09-abs(vWorld.y-.704))
+            + .5*smoothstep(.97,1.09,vWorld.y);
+          base.a = .145 + .57*thread.x + .405*thread.y - .20*thread.x*thread.y;
+          base.a = min(.96,base.a + .11*reinforcement + .23*pow(1.-abs(dot(v,n)),3.));
+          base.rgb *= .88+.32*thread.x-.20*thread.y-.22*reinforcement;
+          baked = .64*baked + vec3(.31,.30,.29);
+        }
+        if (uSurfaceMode == 32) {
+          float rim = pow(1. - abs(dot(n,v)),3.);
+          base.a = .036+.33*rim;
+          baked = vec3(.68,.74,.8);
+        }
+        if (uSurfaceMode == 33 || (uSurfaceMode == 31 && roughness > .87)) {
+          // Short pile glows at grazing angles, especially around the rolled
+          // pillow edges. Keep the original normal maps in the centre.
+          float grazing = pow(1.-clamp(dot(v,n),0.,1.),3.);
+          vec2 fuzz = texture(uInteriorTexture,(vWorld.xy+vWorld.z*vec2(.33,.91))*5.).gb-.5;
+          base.rgb *= 1.+fuzz.x*.46;
+          baked *= .96+grazing*.33;
+          base.rgb += (.009+.02*grazing)*grazing;
         }
         if (uSurfaceMode == 28 || uSurfaceMode == 29) {
           if (uSurfaceMode == 28) base.rgb = vec3(.90,.082,.012);
@@ -689,6 +739,12 @@
         color = AgXToneMapping(color * vec3(1.49,1.11,.85));
         // Match the contrast of the Studio.blend preview.
         color = pow(max(color,vec3(0.)), vec3(1.15));
+        if (uSurfaceMode == 23) {
+          // Restore some dye chroma lost in the filmic roll-off and the
+          // translucent door. Keep white midsoles and neutral leather neutral.
+          float luma = dot(color,vec3(.2126,.7152,.0722));
+          color = max(vec3(0.),mix(vec3(luma),color,1.23));
+        }
         outColor = vec4(pow(color, vec3(1.0 / 2.2)), base.a);
       }`));
     gl.linkProgram(program);
@@ -831,9 +887,12 @@
     ['Walnut | Corner light', 20], ['Walnut | Entry and trim', 21],
     ['Fan cylindrical base', 22], ['Bladeless fan oval', 22],
     ['Orange sneaker poster backing', 28], ['Sneaker poster type', 29],
-    ['R6 | full sneaker collection', 23], ['Entrance open door', 24],
-    ['Walnut | Project trays', 25], ['Chair frame', 26], ['Chair mesh', 26],
-    ['Chair seat cushion', 26], ['Chair center post', 26],
+    ['Entrance open door', 24],
+    ['Walnut | Project trays', 25], ['Atelier | Chair', 26], ['Atelier | Suspension', 30],
+    ['Atelier | Gallery', 31], ['Atelier | Acrylic', 32],
+    ['Atelier | Sneakers 1', 23], ['Atelier | Sneakers 2', 23], ['Atelier | Sneakers 3', 23],
+    ['Olive duvet with edge drape', 33], ['Grey quilt rumpled across foot', 33],
+    ['Olive pillow', 33], ['Olive pillow.001', 33],
     ['70 inch oak standing desk', 3], ['North wall', 4], ['Desk wall pegboard', 5],
     ['Bedroom floorboards', 6], ['Walnut | Slats and shelf light', 7], ['Bedroom ceiling', 8],
     ['Bedside black drawers', 9], ['Walnut | Bedside', 10], ['Workbench | Desktop kit', 11],
@@ -921,18 +980,6 @@
           const row = print.top + Math.round((pts[i + 2] - print.top) / print.pitch) * print.pitch;
           pts[i] = print.left + (pts[i] - print.left) * print.widthScale;
           pts[i + 2] = row + (pts[i + 2] - row) * print.heightScale;
-        }
-      }
-      // Mixed material batches are authored in world coordinates.
-      if (name.startsWith('Detail | Material batch |')) {
-        const pts = position.data;
-        for (let i=0; i<pts.length; i+=3) {
-          if (pts[i+2] > -.5) {
-            pts[i] *= plan.shoeScale;
-            pts[i+2] -= plan.entrance.wall;
-          } else if (pts[i] < .6 && pts[i+2] < -.6 && pts[i+2] > -2) {
-            pts[i+2] = -1.6 + (pts[i+2]+1.546)*.78;
-          }
         }
       }
       const index = primitive.indices === undefined ? null : accessor(json, binary, primitive.indices);
@@ -1056,7 +1103,8 @@
     // bitmap at a time to bound peak memory during the initial upload.
     const compact = compactViewport.matches;
     for (const [group, definition] of Object.entries({ ...manifest.groups, reflection: manifest.reflection, interior: manifest.interior })) {
-      const image = await fetch(compact && definition.compactUrl || definition.url);
+      // The WebP URLs are stable across re-bakes. Revalidate against the current GLBs.
+      const image = await fetch(compact && definition.compactUrl || definition.url, { cache: 'no-cache' });
       if (!image.ok) throw new Error('Room light atlas could not load.');
       // RGBM alpha carries HDR magnitude, so decoding must preserve straight RGB.
       const bitmap = await createImageBitmap(await image.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });

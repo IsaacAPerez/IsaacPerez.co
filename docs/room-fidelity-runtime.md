@@ -5,7 +5,7 @@ offers toy height and overview. Entrance restores the eye-level camera,
 including the narrower yaw on portrait displays. The camera change leaves
 object stories, cat controls, photo activities and the desk in the same runtime.
 
-`room/room-config.js` selects the original 1,171,155-triangle v6 shell, the
+`room/room-config.js` selects the trimmed 380,526-triangle v6 shell, the
 workstation and bedding GLBs, and `room/lighting/manifest-v9.json`. Four
 RGBM atlases supply the original UV1 light data. The 2048² studio atlas
 replaces outdated light on the wall, floor, ceiling, slats, pegboard, desk,
@@ -14,6 +14,20 @@ walls and short hall. The two new atlases use a range of 8. Its rectangles corre
 definitions in `tools/walnut_bake.py`. Keep them in sync with `studioLight`
 in `room/viewer.js`. The room and the Blender camera use different axes.
 WebGL (x, y, z) maps to Blender (x, −z, y).
+
+The v10 furnishings reuse the v9 lighting format. The shell omits the
+old shoe, chair and bedding geometry. `tools/fit-shell.py` and
+`tools/room_fit.py` share a region filter for props that were joined into
+larger meshes on export. Keep the other objects in those meshes intact.
+
+The 63 pairs in `tools/walnut_shoes.py` are split into three
+column groups to keep 16-bit indices. Seven profiles approximate the
+collection. The labels and target volumes live in `room/object-play.js`.
+Run `node --test tools/room-sneaker-pairs.test.cjs` after moving the cases.
+The 15 interactive collectibles include the display sculptures and
+controller holder from `tools/walnut_gallery.py`.
+The chair frame and its two-sided suspension come from `tools/walnut_chair.py`.
+The shader filters the woven grid using the on-screen size of each thread.
 
 Cloth, shoes and furniture carry linear FLOAT3 `_R5_IRRADIANCE`. Keep
 albedo separate from diffuse light. When decoding RGBM, preserve straight
@@ -65,7 +79,7 @@ inside the assignment so `tools/room_fit.py` can read it.
 The cat bed support grid is sampled from the final bedding geometry. The original
 70-inch desk, queen mattress and bathroom route remain scale/layout anchors.
 
-The three room GLBs and lighting require 92.3 MB on desktop and 74.7 MB
+The three room GLBs and lighting require 80.5 MB on desktop and 62.9 MB
 on compact or coarse-pointer devices, before transport compression. This
 excludes the cats and media. Phones load the architecture and detail
 lightmaps at 2048², which saves 96 MiB of RGBA8 texture memory. The desk
@@ -90,6 +104,8 @@ directory outside the checkout. Run the commands from the repository root.
 
 ```sh
 mkdir -p "$BUILD/cloth"
+git show 557c488:room/room-fidelity-v6.glb > "$BUILD/original.glb"
+python3 -B tools/fit-shell.py "$BUILD/original.glb" room/room-fidelity-v6.glb
 studio() {
   blender -b --factory-startup -t 2 --disable-autoexec "$1" --python-exit-code 1 --python "$2" -- "${@:3}"
 }
@@ -97,11 +113,11 @@ studio "$SOURCE" tools/walnut_scene.py "$BUILD"
 python3 tools/walnut_weave.py "$BUILD/cloth"
 studio "$BUILD/walnut.blend" tools/walnut_cloth.py "$BUILD/cloth" --preview
 studio "$BUILD/walnut.blend" tools/walnut_master.py
-studio "$BUILD/Studio.blend" tools/walnut_bake.py furniture 180
-studio "$BUILD/Studio.blend" tools/walnut_bake.py atlas 168
-studio "$BUILD/Studio.blend" tools/walnut_bake.py walls 135
+studio "$BUILD/Studio.blend" tools/walnut_bake.py furniture 192
+studio "$BUILD/Studio.blend" tools/walnut_bake.py atlas 192
+studio "$BUILD/Studio.blend" tools/walnut_bake.py walls 164
 studio "$BUILD/Studio.blend" tools/walnut_bake.py seated 192
-studio "$BUILD/Studio.blend" tools/walnut_bake.py probe 24
+studio "$BUILD/Studio.blend" tools/walnut_bake.py probe 48
 python3 -B tools/interior-fields.py
 python3 -B tools/pack-studio.py "$BUILD/output"
 cp "$BUILD/cloth/cloth.glb" room/cloth.glb

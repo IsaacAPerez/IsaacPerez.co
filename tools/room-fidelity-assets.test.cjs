@@ -64,7 +64,12 @@ test('curated room retains its reviewed geometry and bounded runtime payload', (
   const triangles = model.nodes.filter(n => n.mesh !== undefined).reduce((sum, node) =>
     sum + model.meshes[node.mesh].primitives.reduce((n, primitive) =>
       n + model.accessors[primitive.indices ?? primitive.attributes.POSITION].count / 3, 0), 0);
-  assert.equal(triangles, 1171155);
+  assert.equal(triangles, 380526);
+  for (const node of model.nodes) {
+    if (context.window.ROOM_PLAN.retire.includes(node.name)) {
+      assert.equal(node.mesh, undefined, 'retired geometry still shipped: ' + node.name);
+    }
+  }
   let payload = bytes.length + fs.statSync(local(config.workbenchUrl)).size;
   assert.equal(Object.keys(manifest.groups).length, 6);
   assert.equal(manifest.version, 9);
@@ -113,6 +118,8 @@ test('the walnut room keeps the desktop kit separate from the fixed furnishings'
   assert.equal(doc.buffers[0].byteLength, data.length - bin);
   assert.doesNotMatch(JSON.stringify(doc), /\/Users\/|\/tmp\/|codex-remote-attachments|"uri"/);
   assert.deepEqual(doc.nodes.map(n => n.name).sort(), [
+    'Atelier | Acrylic', 'Atelier | Chair', 'Atelier | Gallery',
+    'Atelier | Sneakers 1', 'Atelier | Sneakers 2', 'Atelier | Sneakers 3', 'Atelier | Suspension',
     'Walnut | Bedside', 'Walnut | Corner light', 'Walnut | Entry and trim', 'Walnut | Outlet and vine', 'Walnut | Printer', 'Walnut | Project trays',
     'Walnut | Slats and shelf light', 'Workbench | Cable basket', 'Workbench | Desktop kit'
   ]);
@@ -120,7 +127,12 @@ test('the walnut room keeps the desktop kit separate from the fixed furnishings'
   for (const node of doc.nodes) for (const p of doc.meshes[node.mesh].primitives) {
     const position = doc.accessors[p.attributes.POSITION];
     if (node.name === 'Workbench | Desktop kit') deskBottom = Math.min(deskBottom, position.min[1]);
-    assert.equal(doc.materials[p.material].extras.r5VertexLight, true);
+    const material = doc.materials[p.material];
+    assert.equal(material.extras.r5VertexLight, true);
+    if (node.name === 'Atelier | Suspension' || node.name === 'Atelier | Acrylic') {
+      assert.equal(material.doubleSided, true);
+      assert.equal(material.alphaMode, 'BLEND');
+    }
     for (const key of ['NORMAL', 'COLOR_0', '_R5_IRRADIANCE']) {
       assert.equal(doc.accessors[p.attributes[key]].count, position.count, node.name);
     }
@@ -250,5 +262,26 @@ test('all shoe interactions land on the relocated clear fronts', () => {
     assert.ok(x > a.min[0]*sx + tx && x < a.max[0]*sx + tx);
     assert.ok(y > a.min[1]*sy + ty && y < a.max[1]*sy + ty);
     assert.ok(Math.abs(z - (a.min[2]*sz + tz)) < .002);
+  }
+});
+
+test('the gallery figures are selectable from the aisle without hitting a shoe or another figure', () => {
+  vm.runInNewContext(fs.readFileSync(local('/room/object-play.js'), 'utf8'), context);
+  const api = context.window.RoomObjectPlay;
+  const glb = fs.readFileSync(local(config.workbenchUrl));
+  const kit = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));
+  // The moving monitor needs live world bounds and is outside these shelves.
+  const all = api.buildTargets(model.nodes.concat(kit.nodes).filter(n => n.mesh !== undefined && n.name !== 'Runtime | Monitor screen'));
+  const figures = all.filter(t => t.kind === 'collectible');
+  assert.equal(figures.length, 15);
+  for (const t of figures) {
+    const [x,y,z] = t.point;
+    const position = t.normal[2] === -1 ? [Math.max(.95,x),1.55,-1.56]
+      : t.normal[0] === 1 ? [1.35,1.55,-1.46] : [2.41,1.55,-2.41];
+    const dx = x-position[0], dy = y-position[1], dz = z-position[2];
+    const state = {loaded: true, mode: 'human', position,
+      yaw: Math.atan2(dx,-dz), pitch: Math.atan2(dy,Math.hypot(dx,dz))};
+    assert.equal(api.selectTarget(state,all)?.id, t.id);
+    assert.equal(api.selectTarget(state,all,() => false), null);
   }
 });

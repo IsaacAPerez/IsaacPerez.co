@@ -72,10 +72,15 @@ def insert(kit):
         if emission:
             shader.inputs['Emission Color'].default_value = (*emission, 1)
             shader.inputs['Emission Strength'].default_value = 2 if finish == 'cyan' else 4
+        if finish == 'clear' or kit.name == 'Atelier | Suspension':
+            # Let light pass through the thin display and open suspension weave.
+            shader.inputs['Alpha'].default_value = .07 if finish == 'clear' else .49
         mesh.materials.append(material)
         obj = bpy.data.objects.new(mesh.name, mesh)
         obj['kit'] = kit.name
         obj['finish'] = finish
+        if finish in ('clear','filigree'):
+            obj.visible_shadow = False
         group.objects.link(obj)
 
 
@@ -99,6 +104,11 @@ def area(name, pos, target, size, power, color):
     return obj
 
 
+for name in ('Sneaker clear doors', 'Sneaker case frame', 'Sneaker shelves'):
+    objects[name].visible_shadow = False
+for x in (1.306, 1.03, .754):
+    area('Display | puck', (x,.61,2.514), (x,.68,2.31), (.072,.072), .30, (1,.89,.78))
+area('Display | bounced light', (1.39,1.29,2.57), (1.3,.59,2.23), (1.95,.47), 4.6, (1.,.85,.72))
 objects['Reference | shelf practical'].data.energy = 0
 objects['Reference | late afternoon sun'].data.energy = .36
 objects['Reference | window sky'].data.energy = 90
