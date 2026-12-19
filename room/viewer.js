@@ -8,6 +8,7 @@
   const entrance = document.getElementById('experience');
   if (!canvas) return;
   const config = window.ROOM_CONFIG || {};
+  const plan = window.ROOM_PLAN;
   const runtimeMath = window.RoomRendererMath;
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
   const compactViewport = window.matchMedia('(max-width: 700px), (pointer: coarse)');
@@ -62,8 +63,8 @@
   function viewExtent(aspect) {
     // Keep the same diagonal framing when rotating a phone. Limit vertical
     // perspective at either extreme, and leave the overhead map unchanged.
-    if (mode === 'overview') return Math.tan(36 * Math.PI / 180);
-    return Math.max(.57, Math.min(1.08, 1.2 / Math.hypot(1, aspect)));
+    if (mode === 'overview') return Math.max(.63, .64 / aspect);
+    return Math.max(.57, Math.min(1.12, 1.27 / Math.hypot(1, aspect)));
   }
   function projection(aspect) {
     const f = 1 / viewExtent(aspect), near = 0.025, far = 60;
@@ -80,7 +81,7 @@
 
   const spawn = { x: 3.74, z: -0.7, yaw: -0.435, ...(config.spawn || {}) };
   const initialMode = config.initialCamera === 'human' ? 'human' : 'toy';
-  const startingPitch = { toy: .26, human: -.12 };
+  const startingPitch = { toy: .26, human: -.152 };
   function entranceView(height) {
     const portrait = canvas.clientWidth < canvas.clientHeight;
     const yaw = portrait && Number.isFinite(spawn.portraitYaw) ? spawn.portraitYaw : spawn.yaw;
@@ -155,7 +156,9 @@
     return result;
   }
   const bakedTextures = new Map();
-  let program, uniforms, depthProgram, depthUniforms;
+  let program, uniforms, depthProgram, depthUniforms, lens;
+  try { lens = window.createRoomLens(gl, shader); }
+  catch (error) { console.warn('Rendering without lens effects', error); }
   try {
     program = gl.createProgram();
     gl.attachShader(program, shader(gl.VERTEX_SHADER, `#version 300 es
@@ -242,9 +245,10 @@
       uniform vec4 uBase;
       uniform int uBakedMode;
       uniform float uBakedRange;
-      uniform sampler2D uBakedTexture, uStudioTexture, uReflectionTexture;
+      uniform sampler2D uBakedTexture, uStudioTexture, uReflectionTexture, uReturnsTexture;
       uniform float uDeskHeight;
       uniform vec2 uStudioRanges;
+      uniform vec4 planDoor;
       uniform vec4 uCatShadow[2], uCatPaws[8];
       uniform vec2 uCatSupport;
       uniform vec4 uRoomLight;
@@ -315,12 +319,19 @@
         return color;
       }
 
+      ${window.ROOM_INTERIOR_GLSL}
+
       // Blender receivers are defined in metres and texels in walnut_bake.py.
       // Use world X, -Z for horizontal surfaces so the desk can move vertically.
       vec3 studioUV(vec2 coord, vec4 rect) {
         vec2 pixels = rect.xy + clamp(coord, 0., 1.) * rect.zw;
         vec3 light = texture(uStudioTexture, pixels / 2048., .55).rgb;
         return light * light * uStudioRanges.x;
+      }
+      vec3 returnLight(vec2 p, vec4 rect) {
+        vec2 st = (rect.xy + clamp(p,0.,1.)*rect.zw) / 1024.;
+        vec3 v = texture(uReturnsTexture, st, .28).rgb;
+        return v*v*8.;
       }
       float grain(vec2 p) {
         // Quarter-sawn grain with a gentle wandering line and a fine pore band.
@@ -332,13 +343,34 @@
       }
       vec3 studioLight(vec3 original, vec3 n) {
         vec2 plan = vec2(vWorld.x, -vWorld.z);
+        if (uSurfaceMode == 27 || uSurfaceMode == 21) {
+          if (abs(plan.x)<.001 && n.x>.86)
+            return returnLight(vec2((plan.y-.49)/3.71, vWorld.y/2.65), vec4(6,6,545,389));
+          if (abs(plan.y-.49)<.001 && n.z<-.86)
+            return returnLight(vec2(1.-plan.x/4.,vWorld.y/2.65),vec4(6,405,545,361));
+          if (abs(plan.x-4.)<.001 && n.x<-.86)
+            return returnLight(vec2((3.22-plan.y)/2.73, vWorld.y/2.65), vec4(563,6,454,440));
+          if (abs(plan.y+2.04)<.001 && n.z<-.86)
+            return returnLight(vec2((plan.x-1.88)/3.12,vWorld.y/2.65),vec4(6,778,282,239));
+          if (n.y>.85 && vWorld.y<.002 && plan.y<0.)
+            return returnLight(vec2((plan.x-1.85)/3.2,1.+plan.y/2.04),vec4(563,457,454,289));
+        }
         if (uSurfaceMode == 3) {
           if (n.y > .68) return studioUV((plan - vec2(2.111,3.45)) / vec2(1.778,.68), vec4(8,758,1100,423));
           if (n.z > .68) return studioUV(vec2((vWorld.x-2.111)/1.778,1.+(vWorld.y-uDeskHeight)/.062), vec4(742,1870,300,12));
         }
         if (uSurfaceMode == 4 && n.z > .65) return studioUV(vWorld.xy / vec2(4.,2.65), vec4(8,8,1100,730));
-        if (uSurfaceMode == 5 && n.z > .65) return studioUV((vWorld.xy-vec2(2.2,1.285))/vec2(1.6,.56), vec4(1120,984,916,320));
-        if (uSurfaceMode == 6) return studioUV(plan/vec2(4.,4.2), vec4(1120,8,916,962));
+        if (uSurfaceMode == 5 && n.z > .65) {
+          vec2 board = (vWorld.xy-vec2(2.2,1.285))/vec2(1.6,.56);
+          float drop = clamp(.998-uDeskHeight,0.,.25);
+          // Move the shadow with the monitor, fading the offset to zero
+          // near the fixed shelf light. Both endpoints are Cycles bakes.
+          float shift = drop * (1.-smoothstep(1.52,1.84,vWorld.y));
+          vec3 high = studioUV(board+vec2(0.,shift/.56),vec4(1120,984,916,320));
+          vec3 low = returnLight(board,vec4(585,778,432,152));
+          return mix(high,low,smoothstep(0.,.25,drop));
+        }
+        if (uSurfaceMode == 6 || uSurfaceMode == 15) return studioUV(plan/vec2(4.,4.2), vec4(1120,8,916,962));
         if (uSurfaceMode == 7 && vWorld.z < -4.176 && vWorld.z > -4.18)
           return studioUV((vWorld.xy-vec2(2.17,.74))/vec2(1.66,1.91), vec4(8,1200,720,830)) * (.35+.65*max(n.z,0.));
         if (uSurfaceMode == 8 && n.y < -.7) return studioUV(vec2(vWorld.x,4.2+vWorld.z)/vec2(4.,4.2), vec4(1058,1320,675,710));
@@ -358,7 +390,7 @@
       vec3 studioReflection(vec3 ray, float roughness) {
         // Parallax correction against the room shell keeps the window and
         // shelf glints in place as the viewer approaches the workstation.
-        vec3 plane = mix(vec3(0,0,-4.2), vec3(4,2.65,0), step(vec3(0.), ray));
+        vec3 plane = mix(vec3(0,0,-4.2), vec3(4,2.65,-.49), step(vec3(0.), ray));
         vec3 t = (plane-vWorld) / mix(ray,vec3(.0001),lessThan(abs(ray),vec3(.0001)));
         float hit = max(0.,min(t.x,min(t.y,t.z)));
         vec3 d = normalize(vWorld + hit*ray - vec3(2.42,1.38,-2.55));
@@ -422,24 +454,39 @@
           base *= vec4(linearColor(texel.rgb), texel.a);
         }
         if (base.a < uAlphaCutoff) discard;
-        vec3 n = mappedNormal(normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0));
+        vec3 geo = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
+        vec3 n = (uSurfaceMode == 6 || uSurfaceMode == 15 || uSurfaceMode == 3) ? geo : mappedNormal(geo);
         vec3 v = normalize(uCamera - vWorld), emission = uEmissive;
         if ((uMapMask & 8) != 0) emission *= linearColor(texture(uEmissiveTexture, uv(3)).rgb);
         if (uSurfaceMode == 14) {
           float rim = length(vWorld.xy - vec2(3.83, .992+uDeskHeight))/.266;
-          emission *= vec3(1.45,1.18,.92) * (1.18-.48*rim*rim);
+          emission *= vec3(1.67,.97,.56) * (1.18-.48*rim*rim);
         }
         float roughness = uRoughness, metallic = uMetallic;
         if ((uMapMask & 4) != 0) { vec4 mr = texture(uMRTexture, uv(2)); roughness *= mr.g; metallic *= mr.b; }
         roughness = clamp(roughness, 0.075, 1.0); metallic = clamp(metallic, 0.0, 1.0);
-        if (uSurfaceMode == 7 && vWorld.z > -4.19) {
-          base.rgb *= vec3(.93,.89,.85)*grain(vWorld.xy);
-          roughness = .49;
-        } else if (uSurfaceMode == 3) {
-          base.rgb *= vec3(1.09,.84,.61)*grain(vec2(vWorld.z+vWorld.y-uDeskHeight,vWorld.x));
-          roughness *= .76;
+        if (uSurfaceMode == 5) roughness = .76;
+        int finish = (uSurfaceMode == 6 || (uSurfaceMode == 21 && n.y>.9 && vWorld.y<.002)) ? 1 : (uSurfaceMode == 4 || uSurfaceMode == 27) ? 2 :
+          uSurfaceMode == 8 ? 3 : uSurfaceMode == 15 ? 4 : uSurfaceMode == 3 ? 5 : uSurfaceMode == 7 ? 6 : 0;
+        if (finish != 0) {
+          vec3 pigment = base.rgb;
+          interiorFinish(finish, vWorld - vec3(0., finish == 5 ? uDeskHeight : 0., 0.), pigment, n, roughness);
+          base.rgb = pigment;
         } else if (uSurfaceMode == 10 && vWorld.x < 1.71) {
           base.rgb *= grain(vWorld.yx);
+        } else if (uSurfaceMode == 22) {
+          metallic = .16; roughness = .4;
+          base.rgb = mix(vec3(.25,.245,.24),vec3(.78,.764,.72),smoothstep(.29,.34,vWorld.y));
+        } else if (uSurfaceMode == 16) {
+          float fabric = texture(uInteriorTexture,vWorld.zy*1.6).g;
+          base.rgb = vec3(.85,.806,.729) * (.92+.16*fabric);
+          emission = vec3(.32,.405,.54) * uRoomLight.x;
+        } else if (uSurfaceMode == 20) {
+          emission *= vec3(4.,3.45,2.74);
+        } else if (uSurfaceMode == 17 || uSurfaceMode == 18 || uSurfaceMode == 19) {
+          roughness = .176;
+          metallic = .06;
+          base.rgb = vec3(.73,.715,.677);
         }
         float ao = (uMapMask & 16) != 0 ? mix(1.0, texture(uOcclusionTexture, uv(4)).r, uOcclusionStrength) : 1.0;
         vec2 floorUV = (vWorld.xz - vec2(-0.2, -5.0)) / vec2(7.6, 5.4);
@@ -465,6 +512,66 @@
           baked = encoded.rgb * encoded.rgb * encoded.a * uBakedRange;
         }
         if (uSurfaceMode >= 3) baked = studioLight(baked, n);
+        if (uSurfaceMode == 16) {
+          float slat = .5+.5*cos((vWorld.z + .987)*86.);
+          baked = vec3(1.03,1.07,1.11) * (.76+.36*slat) * (.9+.14*n.z);
+        }
+        if (uSurfaceMode == 17 || uSurfaceMode == 18 || uSurfaceMode == 19) {
+          baked = vec3(.62,.68,.76)*(.58+.45*abs(n.y));
+          if(uSurfaceMode == 19) {
+            vec2 cell = vec2((vWorld.x / .86 - .075)/.37,(vWorld.y-.075)/.248);
+            vec2 rim = min(fract(cell),1.-fract(cell));
+            float edge = 1.-smoothstep(.008,.026,min(rim.x,rim.y));
+            base.a += .37*edge+.15*pow(1.-abs(dot(n,v)),2.);
+            baked += .72*edge;
+          }
+        }
+        if (uSurfaceMode == 6) {
+          vec2 q = abs(vWorld.xz-vec2(2.086,-1.595)) - vec2(1.107,.609);
+          float gap = length(max(q,0.));
+          baked *= 1.-.58*exp(-gap*91.);
+        }
+        // Screen the window light at the edges of the blind recess.
+        if (uSurfaceMode == 16) {
+          float t = smoothstep(.83,1.035,vWorld.y) * (1. - smoothstep(2.05,2.26,vWorld.y));
+          emission *= .64+.53*t;
+          baked *= .83+.21*t;
+        }
+        if (uSurfaceMode == 23) {
+          // Occlusion from the lip, sides and top of each clear case.
+          vec2 cell = fract(vec2((vWorld.x/.86-.075)/.37,(vWorld.y-.075)/.248));
+          float edge = min(cell.x,1.-cell.x);
+          float mask = smoothstep(0.,.2,edge) * smoothstep(.0,.25,cell.y);
+          baked *= (.62+.56*mask) * (.8+.34*max(0.,n.y));
+        }
+        if (uSurfaceMode == 26) {
+          // The weave of the grey mesh is much smaller than a pixel at the
+          // door. Tint the translucent fibres and keep the dark seat pan.
+          if (base.a < .95) {
+            base.rgb = mix(base.rgb,vec3(.39,.385,.345),.64);
+            base.a = clamp(.1+base.a*1.24,.16,.91);
+          }
+          float key = max(0., dot(n, normalize(vec3(-1.,.7,.24))));
+          baked *= vec3(.68,.72,.76) + vec3(.56,.61,.7)*key + vec3(.48,.3,.14)*max(0.,-n.z);
+        }
+        if (uSurfaceMode == 28 || uSurfaceMode == 29) {
+          if (uSurfaceMode == 28) base.rgb = vec3(.90,.082,.012);
+          if (vWorld.y > 1.34) baked = vec3(.89,.84,.81)*(.81+.22*(vWorld.y-1.35));
+        }
+        if (uSurfaceMode == 24) {
+          float along = dot(planDoor.xy-vWorld.xz,planDoor.zw);
+          vec3 doorLight = returnLight(vec2(1.-along/.835, vWorld.y/2.14),vec4(477,778,96,239));
+          baked = (.052 + .84 * doorLight) * (.65+.21*n.y+.35*max(-n.x,0.));
+          float u = abs(along-.4175);
+          float panelX = min(.335-u, u-.052);
+          float panelY = max(.374-abs(vWorld.y-.596),max(.319-abs(vWorld.y-1.409),.108-abs(vWorld.y-1.894)));
+          float edge = min(panelX,panelY);
+          float bevel = min(.006,fwidth(edge));
+          float groove = smoothstep(-bevel,.006,edge) - smoothstep(.009,.021,edge);
+          baked *= 1.-.49*groove+.1*exp(-abs(edge-.024)*350.);
+          roughness = .48;
+
+        }
         // The v6 prop atlas predates the warm shelf light. Use a soft key on
         // its figures, retaining the original contact and occlusion detail.
         if (uSurfaceMode == 0 && vWorld.y > 2.105 && vWorld.y < 2.56 && vWorld.x > 2.16 && vWorld.x < 3.84 && vWorld.z < -3.91 && vWorld.z > -4.167) {
@@ -519,12 +626,69 @@
           color = directSpecular + base.rgb * (1.0 - metallic) * baked * ambientLevel * ambientTint * mix(1.0, contact, .25)
             + environment * fresnel(nv, f0) * (1.0 - roughness * .55) * ambientLevel + emission;
         }
+        // Approximate the long reflection of the two bedside practicals
+        // on the planks. Intersect the view ray with each virtual light's
+        // depth, broadening the reflection with the local board roughness.
+        if (uSurfaceMode == 6 && n.y > .85 && vWorld.z < -.5) {
+          vec2 direction = reflected.xz;
+          float slope = max(.16,reflected.y);
+          vec2 point = vWorld.xz + direction * (.15/slope);
+          vec2 longAxis = direction / max(.01,length(direction));
+          vec2 side = vec2(-longAxis.y,longAxis.x);
+          vec2 toBar = vec2(3.979,-3.98) - point;
+          float along = dot(toBar,longAxis);
+          float spread = (.052+.185*max(.0,along))*roughness*2.;
+          float sideOffset = dot(side,toBar)/spread;
+          float bar = exp(-sideOffset*sideOffset) * smoothstep(-.26,.12,along)
+            * exp(-max(0.,along)*1.95) * (1. - smoothstep(.4,1.68,along*slope));
+          vec2 toLamp = vec2(1.92,-3.91) - vWorld.xz - direction * (.82/slope);
+          float shade = exp(-dot(toLamp,toLamp)*4.);
+          color += vec3(1.,.67,.39) * (bar*1.25+shade*.26) * uRoomLight.y
+            * (1. - smoothstep(.24,.5,roughness)) * smoothstep(.023,.49,baked.g);
+        }
+        if (uSurfaceMode == 6) {
+          // Catch the diffuse penumbra beneath the chair.
+          vec2 offset = (vWorld.xz-vec2(2.96,-3.06))*vec2(2.84,2.59);
+          color *= 1.-.27*exp(-dot(offset,offset));
+        }
+        // The softbox warms the ceiling. Grazing light from the floor bar
+        // falls off over the jamb, and the screen casts a cool spill across
+        // the black panel as it rises with the desktop.
+        if (uSurfaceMode == 8) {
+          vec2 offset = (vWorld.xz-vec2(3.55,-3.6))*vec2(.88,1.14);
+          color += vec3(.34,.145,.053)*exp(-dot(offset,offset))*uRoomLight.y;
+        }
+        if (uSurfaceMode == 4 || uSurfaceMode == 27) {
+          vec3 offset = vWorld-vec3(3.979,clamp(vWorld.y,.22,1.56),-3.976);
+          color += base.rgb * vec3(.16,.088,.035)*uRoomLight.y*max(0.,dot(-offset,n))
+            / pow(.031+dot(offset,offset),1.5);
+        }
+        if (uSurfaceMode == 5 || uSurfaceMode == 7) {
+          float mask = 1.-smoothstep(.44,.69,abs(vWorld.x-3.));
+          float rise = abs(vWorld.y-uDeskHeight-.34);
+          color += vec3(.01,.008,.035)*mask*(1.-smoothstep(.08,.34,rise));
+        }
+        if (uSurfaceMode == 5) {
+          // The source mesh omitted slots hidden by the raised display.
+          // Continue its staggered pattern across the newly exposed rows.
+          float row = round((vWorld.y-1.305)/.04);
+          float col = (vWorld.x-2.213838)/.04324324 - .36*mod(row,2.);
+          float side = (col-round(col))*.04324324;
+          float up = vWorld.y-(1.305+.04*row);
+          float edge = length(vec2(side,max(abs(up)-.00415,0.)))-.00346;
+          float aa = max(.0003,.54*max(fwidth(vWorld.x),fwidth(vWorld.y)));
+          if (row >= 1. && row <= 9. && col > 4.5 && col < 31.5) {
+            float slot = 1.-smoothstep(-aa, aa, edge);
+            float lip = 1.-smoothstep(.0,aa+.0005,abs(edge));
+            color *= 1.-.94*slot+.19*lip*step(up,0.);
+          }
+        }
         // The diffuse map already includes the warm practical lights.
         if (uUnlit) color = base.rgb + emission;
         // Fixed filmic exposure: protect luminous fixtures without dimming the room.
-        color = AgXToneMapping(color * vec3(1.31,1.19,1.10));
+        color = AgXToneMapping(color * vec3(1.49,1.11,.85));
         // Match the contrast of the Studio.blend preview.
-        color = pow(max(color,vec3(0.)), vec3(1.105));
+        color = pow(max(color,vec3(0.)), vec3(1.15));
         outColor = vec4(pow(color, vec3(1.0 / 2.2)), base.a);
       }`));
     gl.linkProgram(program);
@@ -534,9 +698,12 @@
       'Roughness', 'Metallic', 'NormalScale', 'OcclusionStrength', 'MapMask', 'UVSets', 'UVTransforms', 'LightCount',
       'LightPosition', 'LightColor', 'LightDirection', 'LightCones', 'ShadowIndex', 'ShadowCube', 'ShadowPlanes',
       'Actor', 'Cat', 'CatFeet', 'CatSteps', 'CatMotion', 'CatPose', 'CatShadow', 'CatPaws', 'CatSupport', 'RoomLight',
-      'StudioTexture', 'ReflectionTexture', 'StudioRanges', 'DeskHeight',
+      'StudioTexture', 'ReturnsTexture', 'InteriorTexture', 'ReflectionTexture', 'StudioRanges', 'DeskHeight',
       'BakedMode', 'BakedTexture', 'BakedRange', 'ClipEnabled', 'ClipPlane', 'DisplayBounds', 'SurfaceMode', 'SurfaceTexture', 'SurfaceProjection']
       .map(name => [name, gl.getUniformLocation(program, 'u' + name)]));
+    gl.useProgram(program);
+    const leaf = config.entranceDoor;
+    gl.uniform4f(gl.getUniformLocation(program,'planDoor'),leaf.hinge[0],-leaf.hinge[1],-leaf.direction[0],leaf.direction[1]);
     depthProgram = gl.createProgram();
     gl.attachShader(depthProgram, shader(gl.VERTEX_SHADER, `#version 300 es
       layout(location=0) in vec3 aPosition;
@@ -651,7 +818,7 @@
   // Keep the lightmapped room intact on disk. Replace only the old props and
   // apply the new layout before computing bounds, mirror planes and collisions.
   const retiredProps = new Set([
-    'Closed laptop', 'Desk catchall', 'Fabric in desk catchall', 'Desk large mat',
+    ...plan.retire, 'Closed laptop', 'Desk catchall', 'Fabric in desk catchall', 'Desk large mat',
     'Desk small speaker', 'Desk small speaker.001', 'Desk pegboard trays and tools',
     'R3 | Desk small speaker driver and badge', 'R3 | Desk small speaker.001 driver and badge',
     'Bedside details', 'Bedside tray', 'Runtime | Desk fixed power cable',
@@ -659,18 +826,43 @@
     'Grey quilt rumpled across foot', 'Olive duvet with edge drape', 'Olive pillow', 'Olive pillow.001',
   ]);
   const studioSurfaces = new Map([
+    ['South wall', 27], ['West above window', 27], ['West below window', 27], ['Light grey area rug', 15], ['Window blinds', 16],
+    ['Sneaker case frame', 17], ['Sneaker shelves', 18], ['Sneaker clear doors', 19],
+    ['Walnut | Corner light', 20], ['Walnut | Entry and trim', 21],
+    ['Fan cylindrical base', 22], ['Bladeless fan oval', 22],
+    ['Orange sneaker poster backing', 28], ['Sneaker poster type', 29],
+    ['R6 | full sneaker collection', 23], ['Entrance open door', 24],
+    ['Walnut | Project trays', 25], ['Chair frame', 26], ['Chair mesh', 26],
+    ['Chair seat cushion', 26], ['Chair center post', 26],
     ['70 inch oak standing desk', 3], ['North wall', 4], ['Desk wall pegboard', 5],
     ['Bedroom floorboards', 6], ['Walnut | Slats and shelf light', 7], ['Bedroom ceiling', 8],
     ['Bedside black drawers', 9], ['Walnut | Bedside', 10], ['Workbench | Desktop kit', 11],
     ['Circular video panel diffuser', 14], ['Window low bookcase', 12], ['Walnut | Printer', 12], ['Desk collectible shelf', 13],
   ]);
+  const adjustments = new Map();
+  for (const [names, [x,y,z,tx,ty,tz]] of plan.move) {
+    const pose = nodeMatrix({scale: [x,y,z], translation: [tx,ty,tz]});
+    for (const name of names) adjustments.set(name, pose);
+  }
+  // Apply this to the hinge parent once, so the hooks, handle, coats and leaf
+  // share the same transform. The original leaf is 30 degrees out of square.
+  function rotationY(angle, translation) {
+    const half = angle * Math.PI / 360;
+    return nodeMatrix({rotation: [0, Math.sin(half), 0, Math.cos(half)], translation});
+  }
   function placeFurnishing(name, model) {
+    if (adjustments.has(name)) model.set(multiply(adjustments.get(name), model));
+    if (name === 'R4 | Entrance open door hinge') {
+      const { hinge, angle } = plan.entrance;
+      model.set(rotationY(-30-angle, [hinge[0],0,-hinge[1]]));
+    } else if (name === 'R4 | entrance jamb stops and casing') {
+      model.set(multiply(rotationY(-90, [2.83,0,-4-plan.entrance.wall]), model));
+    }
+
     if (name === 'Desk wall pegboard') {
       // Scale about the board center and keep the lower edge above the seated display.
       model[0] = 1.6 / 1.85; model[12] = 3 * (1 - model[0]);
       model[5] = .56 / .74; model[13] = 1.565 - 1.46 * model[5];
-    } else if (name === 'Closet mirror panel' || name === 'Runtime | Closet mirror surface') {
-      model[14] -= .95;
     } else if (name === 'R3 | articulated microphone mount' || name === 'R3 | circular panel articulated desk mount'
         || name === 'Circular video panel black housing' || name === 'Circular video panel diffuser') {
       model[14] += .125;
@@ -720,6 +912,29 @@
       if (primitive.mode !== undefined && primitive.mode !== 4) throw new Error('The layout exporter must use triangle meshes.');
       const attrs = primitive.attributes, material = materials[primitive.material] || fallback;
       const position = accessor(json, binary, attrs.POSITION);
+      // The orange print has five rows of tall condensed lettering. Local
+      // positive Z points down the page. Leave the label below it untouched.
+      if (name === 'Sneaker poster type') {
+        const pts = position.data, print = plan.poster;
+        for (let i = 0; i < pts.length; i += 3) {
+          if (pts[i + 2] > .55) continue;
+          const row = print.top + Math.round((pts[i + 2] - print.top) / print.pitch) * print.pitch;
+          pts[i] = print.left + (pts[i] - print.left) * print.widthScale;
+          pts[i + 2] = row + (pts[i + 2] - row) * print.heightScale;
+        }
+      }
+      // Mixed material batches are authored in world coordinates.
+      if (name.startsWith('Detail | Material batch |')) {
+        const pts = position.data;
+        for (let i=0; i<pts.length; i+=3) {
+          if (pts[i+2] > -.5) {
+            pts[i] *= plan.shoeScale;
+            pts[i+2] -= plan.entrance.wall;
+          } else if (pts[i] < .6 && pts[i+2] < -.6 && pts[i+2] > -2) {
+            pts[i+2] = -1.6 + (pts[i+2]+1.546)*.78;
+          }
+        }
+      }
       const index = primitive.indices === undefined ? null : accessor(json, binary, primitive.indices);
       const normal = attrs.NORMAL === undefined ? generatedNormals(position.data, index && index.data) : accessor(json, binary, attrs.NORMAL).data;
       const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -745,7 +960,10 @@
       if (/^(Bathroom large mirror|Closet mirror panel)$/.test(name)) {
         material.blend = false; material.base = [.32, .34, .35, 1]; material.metallic = .65;
       }
-      if (/^Sneaker (case frame|clear doors|shelves)$/.test(name)) material.depthWrite = true;
+      if (/^Sneaker (case frame|clear doors|shelves)$/.test(name)) {
+        material.depthWrite = true;
+        material.base = [...material.base.slice(0,3), name === 'Sneaker case frame' ? .48 : name === 'Sneaker shelves' ? .25 : .068];
+      }
       let indexType;
       if (index) {
         const constructors = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array };
@@ -762,7 +980,7 @@
         const p = transformPoint(model, position.data.subarray(i, i + 3));
         p.forEach((v, axis) => { worldBounds.min[axis] = Math.min(worldBounds.min[axis], v); worldBounds.max[axis] = Math.max(worldBounds.max[axis], v); });
       }
-      const fillMode = studioSurfaces.get(name) || 0;
+      const fillMode = studioSurfaces.get(name) || (/wall|return|soffit|lintel/i.test(name) ? 27 : 0);
       imported.push({ name, fillMode, bounds: worldBounds, originalBounds: { min: worldBounds.min.slice(), max: worldBounds.max.slice() },
         originalModel: new Float32Array(model), vao, material, model, normal: normalMatrix(model), indexType, count, ceiling, hasTangent: attrs.TANGENT !== undefined, center: transformPoint(model, center),
         cullRadius: Math.hypot(worldBounds.max[0] - worldBounds.min[0], worldBounds.max[1] - worldBounds.min[1],
@@ -837,7 +1055,7 @@
     // Only the legacy 4K maps have half-size phone variants. Decode one
     // bitmap at a time to bound peak memory during the initial upload.
     const compact = compactViewport.matches;
-    for (const [group, definition] of Object.entries({ ...manifest.groups, reflection: manifest.reflection })) {
+    for (const [group, definition] of Object.entries({ ...manifest.groups, reflection: manifest.reflection, interior: manifest.interior })) {
       const image = await fetch(compact && definition.compactUrl || definition.url);
       if (!image.ok) throw new Error('Room light atlas could not load.');
       // RGBM alpha carries HDR magnitude, so decoding must preserve straight RGB.
@@ -848,7 +1066,15 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      if (group === 'studio') {
+      if (group === 'interior') {
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        const af = gl.getExtension('EXT_texture_filter_anisotropic');
+        if (af) gl.texParameterf(gl.TEXTURE_2D, af.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, gl.getParameter(af.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      }
+      if (group === 'studio' || group === 'returns') {
         // The fifth lightmap has 5 texels of padding between UV islands.
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 2);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
@@ -1037,7 +1263,7 @@
       lastCaptureCamera: mirror.lastCaptureCamera, reflectedEye: mirror.reflectedEye, sceneRevision: mirror.sceneRevision }));
   }
   function mirrorTarget(mirror, width, height) {
-    const limit = compactViewport.matches ? 448 : 832;
+    const limit = compactViewport.matches ? 640 : 1344;
     const scale = Math.min(limit / width, limit / height, 1), w = Math.max(1, Math.round(width * scale)), h = Math.max(1, Math.round(height * scale));
     if (mirror.target && mirror.width === w && mirror.height === h) return;
     if (mirror.target) { gl.deleteTexture(mirror.target.texture); gl.deleteRenderbuffer(mirror.target.depth); gl.deleteFramebuffer(mirror.target.framebuffer); }
@@ -1239,7 +1465,7 @@
     const ignored = new Set(options.ignoreNames || []);
     // AABBs are conservative: use only structural opaque meshes so a batched
     // shelf of tiny figures never hides its own target.
-    const blocker = /^(north wall|south wall|bathroom .*wall|bathroom open door|east closet .*return|closet side wall|closet back wall|closet mirror panel|bed black platform|queen mattress.*|olive duvet.*|grey quilt.*|70 inch oak standing desk|desk collectible shelf|bedroom ceiling)$/i;
+    const blocker = /^(north wall|south wall|bathroom .*wall|bathroom open door|east closet .*return|closet side wall|closet back wall|closet mirror panel|entrance open door|bed black platform|queen mattress.*|olive duvet.*|grey quilt.*|70 inch oak standing desk|desk collectible shelf|bedroom ceiling)$/i;
     for (const mesh of meshes) {
       if (ignored.has(mesh.name) || !blocker.test(mesh.name) || mesh.material.blend) continue;
       if (point.every((value, i) => value >= mesh.bounds.min[i] - .01 && value <= mesh.bounds.max[i] + .01)) continue;
@@ -1316,7 +1542,7 @@
     const wasOverview = mode === 'overview', wasElevated = player.feetY > .05; mode = next;
     keys.clear(); touchMoves.clear();
     Object.assign(player, { feetY: 0, velocityY: 0, grounded: true, support: 'floor' });
-    if (next === 'overview') Object.assign(camera, { x: 3.5, y: 6.2, z: 2.4, yaw: 0, pitch: -0.95 });
+    if (next === 'overview') Object.assign(camera, { x: 3.5, y: 6.75, z: 1.61, yaw: 0, pitch: -0.971 });
     else {
       camera.y = next === 'toy' ? 0.3 : 1.55;
       if (wasOverview || wasElevated || !canStand(camera.x, camera.z)) {
@@ -1403,6 +1629,10 @@
       return [...(group === 'daylight' ? light.color : lampTint(light.color)), light.intensity * lighting[group] * light.fill];
     })));
     const studio = bakedTextures.get('studio');
+    gl.uniform1i(uniforms.ReturnsTexture, 12); gl.activeTexture(gl.TEXTURE12);
+    gl.bindTexture(gl.TEXTURE_2D, bakedTextures.get('returns').texture);
+    gl.uniform1i(uniforms.InteriorTexture, 11); gl.activeTexture(gl.TEXTURE11);
+    gl.bindTexture(gl.TEXTURE_2D, bakedTextures.get('interior').texture);
     gl.uniform1i(uniforms.StudioTexture, 9); gl.activeTexture(gl.TEXTURE9);
     gl.bindTexture(gl.TEXTURE_2D, studio.texture);
     gl.uniform1i(uniforms.ReflectionTexture, 10); gl.activeTexture(gl.TEXTURE10);
@@ -1517,8 +1747,13 @@
       mirror.lastCaptureCamera = eye.slice(); mirror.reflectedEye = reflectedEye; mirror.sceneRevision = sceneRevision;
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, width, height);
+    const useLens = lens && mode !== 'overview' && lens.begin(width, height);
     gl.depthMask(true); gl.clearColor(0.075, 0.081, 0.09, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    drawPass(mainVP, eye, catData);
+    // Cut the overview at the threshold. The short hall has its own ceiling
+    // that would otherwise cover the entrance and half the sneaker wall.
+    const section = mode === 'overview' ? [0, 0, -1, -plan.entrance.wall + .008] : null;
+    drawPass(mainVP, eye, catData, false, section);
+    if (useLens) lens.finish(perspective);
     renderedFrames++;
   }
   function frame(time) {
@@ -1658,7 +1893,7 @@
       cats: cats.map(cat => ({ ...cat.controller.state, triangles: cat.triangles || 0 })),
       performance: { renderedFrames, skippedFrames, targetFps: compactViewport.matches ? 30 : 60,
         pixelRatio: Math.min(window.devicePixelRatio || 1, compactViewport.matches ? 1.25 : 1.5),
-        mainDrawCalls, mirrorDrawCalls } }; },
+        mainDrawCalls, mirrorDrawCalls, lens: !!lens?.active } }; },
     get cameraState() { return { position: { x: camera.x, y: camera.y, z: camera.z }, yaw: camera.yaw,
       pitch: camera.pitch, mode, loaded, deskHeight: desk.height }; },
     reset, canStand, jump: jumpPlayer, visibility, photoVisible, photoAim, captureFrame,

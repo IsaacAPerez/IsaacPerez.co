@@ -6,10 +6,11 @@ including the narrower yaw on portrait displays. The camera change leaves
 object stories, cat controls, photo activities and the desk in the same runtime.
 
 `room/room-config.js` selects the original 1,171,155-triangle v6 shell, the
-workstation and bedding GLBs, and `room/lighting/manifest-v8.json`. Four
+workstation and bedding GLBs, and `room/lighting/manifest-v9.json`. Four
 RGBM atlases supply the original UV1 light data. The 2048² studio atlas
 replaces outdated light on the wall, floor, ceiling, slats, pegboard, desk,
-mat, headboard and cabinets. Its rectangles correspond to the receiver
+mat, headboard and cabinets. A sixth, 1024² atlas covers the door, side
+walls and short hall. The two new atlases use a range of 8. Its rectangles correspond to the receiver
 definitions in `tools/walnut_bake.py`. Keep them in sync with `studioLight`
 in `room/viewer.js`. The room and the Blender camera use different axes.
 WebGL (x, y, z) maps to Blender (x, −z, y).
@@ -23,6 +24,15 @@ reflection for camera position. Roughness selects the mip level. Closet
 and bathroom mirrors still use their live render passes. AgX tone mapping
 is adapted from Three.js under the included MIT license.
 
+The material shader in `room/interior.js` reads timber, pile and plaster
+from the RGB channels of a single tiled data texture. The ultrawide draws
+the canonical About page between panes of public room data and shader code.
+`room/lens.js` resolves multisampled colour and depth once per main
+eye-level or toy frame. Screen-space occlusion and highlight diffusion
+run after the planar mirrors. Unsupported sample counts, allocations that
+fail framebuffer validation and viewports over 3.3 million pixels use the
+original direct path. The overhead view always uses the direct path.
+
 The welcome screen uses the doorway concept image while the room loads.
 The other four WebPs in `room/media/concept/` load when selected in the
 shared story dialog. The gallery works independently of WebGL. Keep private
@@ -35,18 +45,27 @@ walnut, pegboard, storage and printer stay fixed. Initial rendering pauses
 behind the cover after the first frame.
 
 Diffuse illumination is baked, so it stays available while moving without sample
-accumulation. The lighting controls scale and tint that bake. Shadows on
-fixed surfaces remain at the reference desk height. Specular response, mirror captures, cat contact and
+accumulation. The lighting controls scale and tint that bake. The pegboard
+interpolates between two Cycles passes as the monitor moves. The board
+shader continues the staggered slot pattern behind the display. Other fixed
+surfaces retain the standing-height shadows. Specular response, mirror captures, cat contact and
 monitor content remain live. The moving desk carries its baked diffuse light with
 its surfaces. Desktop targets 60 Hz and compact/touch viewports target 30 Hz; the
 browser and hardware still determine actual performance. Local Chrome testing
 was display-limited near 30 Hz and is not physical-phone evidence.
 
-The entrance leaf uses an oriented player collider and a conservative cat AABB.
+The photo-based plan in `room/plan.js` is shared by Blender and WebGL. The
+door is in the sneaker wall. It opens across the tech side of the closet.
+The bathroom passage stays on the closet wall, beside the desk. The
+4 × 3.71 m bedroom, 835 mm leaf and open angle of 72 degrees are estimates.
+The hallway is short scenery beyond the camera boundary. The overview clips
+the scene at the threshold. The entrance leaf uses an oriented player
+collider and a conservative cat AABB. Keep the transform data valid JSON
+inside the assignment so `tools/room_fit.py` can read it.
 The cat bed support grid is sampled from the final bedding geometry. The original
 70-inch desk, queen mattress and bathroom route remain scale/layout anchors.
 
-The three room GLBs and lighting require 89.1 MB on desktop and 71.5 MB
+The three room GLBs and lighting require 92.3 MB on desktop and 74.7 MB
 on compact or coarse-pointer devices, before transport compression. This
 excludes the cats and media. Phones load the architecture and detail
 lightmaps at 2048², which saves 96 MiB of RGBA8 texture memory. The desk
@@ -80,7 +99,10 @@ studio "$BUILD/walnut.blend" tools/walnut_cloth.py "$BUILD/cloth" --preview
 studio "$BUILD/walnut.blend" tools/walnut_master.py
 studio "$BUILD/Studio.blend" tools/walnut_bake.py furniture 180
 studio "$BUILD/Studio.blend" tools/walnut_bake.py atlas 168
+studio "$BUILD/Studio.blend" tools/walnut_bake.py walls 135
+studio "$BUILD/Studio.blend" tools/walnut_bake.py seated 192
 studio "$BUILD/Studio.blend" tools/walnut_bake.py probe 24
+python3 -B tools/interior-fields.py
 python3 -B tools/pack-studio.py "$BUILD/output"
 cp "$BUILD/cloth/cloth.glb" room/cloth.glb
 ```

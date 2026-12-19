@@ -347,11 +347,12 @@ def tools(kit):
 def furnishings():
     from walnut_room import room, interior_light
     from walnut_details import details
+    from room_entry import architecture
 
     desktop = Kit('Workbench | Desktop kit', (2111, 998, -4130))
     for build in (devices, project, controls, tools):
         build(desktop)
-    return [desktop, *room(Kit), *details(Kit, interior_light)]
+    return [desktop, *room(Kit), *details(Kit, interior_light), *architecture(Kit, interior_light)]
 
 
 if __name__ == '__main__':

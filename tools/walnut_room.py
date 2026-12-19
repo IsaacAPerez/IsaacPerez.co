@@ -223,45 +223,160 @@ def bedside(kit):
     box((2025, 816, -3690), (71, 2, 143), '1c2531', 'glass', 8, 1)
 
 
-def printer(kit):
-    # Continue the low cabinet beside the window. Its front faces east.
+def _console(kit):
+    """The upright console has flared white skins around a recessed black core."""
     box = kit.extrude
-    ink = '16181b'
-    frame = '39393c'
-    box((250, 370, -1795), (380, 740, 410), '212226')
-    box((440, 192, -1795), (10, 344, 383), frame, radius=5, axis=0)
-    box((448, 337, -1795), (9, 19, 77), ink, radius=9, axis=0)
-    box((441, 539, -1795), (8, 308, 370), ink)
-    for i in range(4):
-        z = -1675 - i * 80
-        box((446, 546, z), (9, 232, 71), frame, radius=5, axis=0)
-        box((451, 645, z), (3, 6, 21), '908e8d', 'alloy')
-        box((451, 445, z), (3, 4, 4), '96d6de', 'cyan')
+    box((210, 12, -1030), (188, 18, 188), '171719', 'satin', 94, 1, 4)
+    box((210, 191, -1030), (72, 352, 246), '14151b', 'glass', 23, 0, 6)
+    # Each shell widens independently near the vent and curls at the top.
+    rows = [(19, 41, 123, 0), (65, 39, 131, 0), (170, 39, 131, 0),
+            (268, 41, 132, 0), (324, 45, 133, 0), (373, 52, 131, 24)]
+    for side in (-1, 1):
+        for face in (1, -1):
+            grid = []
+            for y, width, depth, lift in rows:
+                row = []
+                for j in range(9):
+                    t = j / 4 - 1
+                    x = 210 + side * (width + 2.5 * face + 4 * (1 - t*t))
+                    h = y + lift * (1 - t) * .5
+                    normal = (side * face, 0, 0)
+                    tint = 'f2f3f4' if face > 0 else 'c2c4cb'
+                    row.append(kit.vertex((x, h, -1030 + depth * t), normal, tint, 'satin'))
+                if grid:
+                    for a, b, c, d in zip(grid[-1], row, row[1:], grid[-1][1:]):
+                        kit.batches['satin'][1].extend((a, b, c, a, c, d) if side == face else
+                                                       (a, d, c, a, c, b))
+                grid.append(row)
+        for z in range(-1137, -918, 10):
+            box((210+side*34, 364, z), (14, 11, 4), '2c2e33')
+        # Fine seam of blue light following the front edge of the core.
+        box((210+side*30, 269, -906), (2, 141, 2), '559be5', 'cyan')
+    box((201, 138, -906), (5, 121, 2), '08090b')
+    for y in (209, 236):
+        box((218, y, -906), (12, 5, 3), '687076', 'alloy')
+        box((218, y, -904), (9, 3, 2), '0d0e12')
 
-    # Recessed build plate, guide rails and print head inside the housing.
-    box((260, 964, -1795), (350, 448, 380), frame, radius=13, axis=0, bevel=4)
-    box((436, 950, -1795), (6, 361, 344), ink, 'glass', 7, 0)
-    for z in (-1658, -1932):
-        box((440, 951, z), (3, 319, 7), '888890', 'alloy')
-    for y in (1039, 1059):
-        box((443, y, -1795), (6, 6, 306), '89898b', 'alloy')
-    box((442, 874, -1795), (8, 13, 283), '74675a', 'alloy')
-    box((442, 886, -1795), (8, 9, 293), 'ba904c', 'alloy')
-    box((449, 1026, -1750), (13, 91, 74), '9c9da1', 'alloy', 8, 0, 2)
-    box((457, 1011, -1750), (5, 45, 45), ink, radius=22, axis=0)
-    box((450, 974, -1750), (9, 15, 12), 'b69770', 'alloy')
-    box((441, 1153, -1670), (21, 61, 117), ink, 'glass', 6, 0)
-    box((452, 1148, -1664), (2, 5, 71), '76d4e8', 'cyan')
-    box((449, 953, -1967), (23, 58, 11), 'b6a899', 'alloy', 5, 0)
-    # Four spools inside a dark feeder with a rounded hood.
-    box((251, 1211, -1795), (292, 46, 365), ink, radius=12, axis=1)
-    box((246, 1282, -1795), (272, 143, 353), '26282c', 'glass', 33, 2, 4)
-    for i, color in enumerate(('834332', 'b9a991', '605c59', '7a7752')):
-        z = -1672 - 82 * i
-        box((253, 1273, z), (175, 175, 62), color, 'cloth', 87, 2)
-        for offset in (-33, 33):
-            box((253, 1273, z + offset), (186, 186, 5), ink, radius=93)
-        box((384, 1257, z), (7, 48, 58), color, radius=6, axis=0)
+
+def _cabinet_contents(kit):
+    box = kit.extrude
+    ink = '191a1d'
+    # Upper left. A four-bay NAS and small vertical desktop sit under a
+    # switch and a charging shelf. Preserve the negative space around them.
+    box((296, 477, -1389), (240, 198, 234), '27282b', radius=6, axis=0, bevel=4)
+    box((415, 482, -1389), (6, 179, 223), '101012')
+    for i in range(4):
+        z = -1311 - i * 52
+        box((420, 495, z), (9, 140, 47), '36373b', radius=4, axis=0, bevel=2)
+        box((425, 557, z), (2, 5, 18), '878787', 'alloy')
+        box((425, 432, z), (2, 4, 29), '232429')
+        box((420, 407, z), (5, 4, 4), 'b9e0ec', 'cyan', 2, 0)
+    box((421, 407, -1480), (8, 8, 20), '6b7178', 'alloy')
+    box((289, 473, -1553), (191, 190, 59), 'b2b1af', 'alloy', 10, 2, 3)
+    for y in (496, 517):
+        box((385, y, -1553), (3, 7, 15), '252525')
+    box((385, 420, -1553), (3, 3, 3), 'fffedc', 'cyan')
+    box((260, 595, -1435), (318, 12, 340), '313236')
+    for z in (-1268, -1600):
+        box((260, 484, z), (317, 211, 8), '333438')
+    box((301, 620, -1354), (135, 38, 155), '212326', 'alloy', 3, 0)
+    for z in range(-1313, -1427, -24):
+        box((370, 617, z), (4, 13, 18), '797976', 'alloy')
+        box((373, 617, z), (4, 11, 15), '121214')
+        box((373, 630, z), (3, 3, 3), 'b4ffe1', 'cyan')
+    for z, color in ((-1481, 'ca7657'), (-1562, 'acb3b3')):
+        box((327, 606, z), (152, 10, 73), color, radius=10, axis=1)
+        box((327, 612, z), (147, 2, 68), '1c2026', 'glass', 9, 1)
+    # Upper right. Varied paper blocks between slightly overhanging covers.
+    y = 378
+    for width, h, z, x, color in ((296, 39, -1793, 397, '728153'),
+                                   (257, 18, -1784, 405, '727988'),
+                                   (222, 46, -1764, 392, '805330'),
+                                   (193, 34, -1756, 408, 'b88961'),
+                                   (200, 27, -1750, 395, 'ae7361')):
+        box((x-122, y+h/2, z), (240, h-4, width-7), 'd6bd95')
+        for yy in (y+1, y+h-1):
+            box((x-122, yy, z), (244, 2, width), color)
+        box((x-121, y+h/2, z+width/2-2), (242, h, 4), color)
+        y += h
+    box((310, y+27, -1748), (133, 54, 172), 'c8c6bf', radius=26, axis=1, bevel=21)
+    box((310, y+38, -1748), (136, 6, 174), '33333b', radius=25, axis=1)
+    for z, h, shade in ((-1885, 222, '444a52'), (-1920, 241, '24242a'),
+                         (-1952, 255, '794536')):
+        box((267, 418+h/2, z), (209, h, 32), shade)
+        box((372, 462+h/2, z), (2, 53, 24), 'b9af99')
+
+
+def _print_station(kit):
+    box = kit.extrude
+    ink, frame = '16181b', '36383c'
+    zc = -1804
+    # Open front with a deep, dark liner, recessed print bed and carriage.
+    for z in (-1650, -1958):
+        box((260, 746, z), (302, 12, 21), ink)
+    box((90, 976, zc), (26, 448, 358), '191b1e')
+    for y, height in ((771, 38), (1175, 50)):
+        box((261, y, zc), (368, height, 360), frame, radius=8, axis=1, bevel=3)
+    for side in (-1, 1):
+        z = zc + side * 171
+        box((258, 970, z), (362, 364, 18), frame, radius=4, axis=0)
+        box((436, 970, z), (18, 364, 21), '2f3137', 'alloy', 4, 0, 2)
+        for x in (157, 364):
+            kit.line((x, 790, zc+side*147), (x, 1151, zc+side*147), 9,
+                     '81878f', 'alloy')
+        box((221, 1147, zc+side*136), (202, 5, 12), '88b1bd', 'cyan')
+    box((266, 886, zc), (270, 18, 274), '464b53', 'alloy', 8, 1, 3)
+    box((266, 897, zc), (276, 4, 277), 'b3925b', 'alloy', 8, 1)
+    for y in (1056, 1082):
+        kit.line((295, y, -1966), (295, y, -1642), 9, '989ba3', 'alloy')
+    box((318, 1046, -1749), (68, 96, 78), '9199a4', 'alloy', 8, 0, 3)
+    box((354, 1034, -1749), (6, 47, 47), ink, radius=23, axis=0)
+    box((358, 1034, -1749), (4, 21, 21), '484f55', radius=10, axis=0)
+    box((314, 994, -1749), (14, 12, 14), 'b69770', 'alloy', 7, 1)
+    kit.line((313, 1094, -1749), (258, 1151, -1790), 6, '929598')
+    box((450, 1179, -1705), (20, 59, 119), ink, 'glass', 6, 0, 2)
+    box((461, 1171, -1703), (2, 4, 74), '76d4e8', 'cyan')
+    box((461, 1189, -1683), (2, 8, 36), 'bac5cb')
+    box((451, 973, -1974), (21, 61, 10), 'a8a4a1', 'alloy', 5, 0)
+    # Four exposed filament rolls. A narrow lip leaves the wound coils visible.
+    box((253, 1222, zc), (284, 44, 355), ink, radius=12, axis=1)
+    box((385, 1251, zc), (25, 47, 348), '292c31', 'glass', 5, 2)
+    for i, color in enumerate(('9f4035', 'dbbd92', '777d7f', '4c504d')):
+        z = zc + 123 - 82*i
+        box((249, 1280, z), (173, 173, 63), color, 'cloth', 86, 2)
+        for offset in (-34, 34):
+            box((249, 1280, z+offset), (188, 188, 5), frame, 'alloy', 94, 2)
+        box((399, 1256, z), (6, 21, 56), color, radius=4, axis=0)
+
+
+def printer(kit):
+    """Window KALLAX, looking west. Left is +Z and the bed is at -Z."""
+    box = kit.extrude
+    ink, oak = '171719', '292729'
+    # Two equal columns with a common center shelf and thick outer panels.
+    box((68, 370, -1615), (16, 700, 739), '121113')
+    for y in (15, 725):
+        box((250, y, -1615), (380, 30, 770), oak, radius=3, axis=0, bevel=2)
+    for z, width in ((-1245, 30), (-1615, 16), (-1985, 30)):
+        box((250, 370, z), (380, 680, width), oak, radius=3, axis=0, bevel=2)
+    for z in (-1433.5, -1796.5):
+        box((250, 370, z), (380, 16, 347), oak, radius=3, axis=0, bevel=2)
+    box((255, 192, -1434), (356, 324, 333), '302f33', 'cloth', 5, 0)
+    box((433, 346, -1434), (7, 13, 332), '38363a', 'cloth')
+    box((434, 305, -1434), (4, 22, 92), ink, radius=11, axis=0)
+    box((425, 196, -1796), (22, 323, 340), '262425', radius=4, axis=0, bevel=2)
+    box((445, 199, -1663), (22, 15, 15), 'ab9572', 'alloy', 7, 0)
+    _cabinet_contents(kit)
+    _print_station(kit)
+    _console(kit)
+    # The existing red desk figures are separate objects in the room shell.
+    box((327, 744, -1425), (210, 8, 370), ink, radius=8, axis=1, bevel=2)
+    box((144, 748, -1330), (146, 16, 146), ink, radius=73, axis=1, bevel=3)
+    kit.line((144, 756, -1330), (144, 1385, -1330), 13, ink)
+    for y, z in ((1158, -1391), (1254, -1278), (1353, -1381)):
+        kit.line((144, y, -1330), (144, y, z), 10, ink)
+        box((144, y, z), (69, 110, 69), '25252a', 'alloy', 34, 1, 3)
+        box((144, y+55, z), (60, 2, 60), 'f6ead9', radius=30, axis=1)
 
 
 def room(Kit):

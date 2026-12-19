@@ -9,7 +9,7 @@
 
   const staticPoints = {
     charlie: [0.31, 2.24, -3.75],
-    sneakers: [1.72, 1.12, -0.48],
+    sneakers: [1.48, 1.12, -0.91],
     desk: [3.02, 1.34, -3.60]
   };
 

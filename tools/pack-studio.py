@@ -58,13 +58,17 @@ def compact_radiance(group, definition):
 
 def pack(source):
     manifest = json.loads((lighting / 'manifest-v6.json').read_text())
-    manifest['version'] = 8
+    manifest['version'] = 9
+    manifest['interior'] = {'url': '/room/lighting/interior.webp'}
     manifest['groups']['studio'] = encode(denoise(denoise(np.load(source / 'irradiance.npy')), 2), 8, 'studio')
+    walls = np.load(source / 'returns.npy')
+    walls[772:936, 579:1023] = np.load(source / 'seated.npy')
+    manifest['groups']['returns'] = encode(denoise(denoise(walls), 2), 8, 'returns')
     manifest['reflection'] = encode(np.load(source / 'reflection.npy'), 16, 'reflection')
     for group in ('architecture', 'detail'):
         entry = manifest['groups'][group]
         entry['compactUrl'] = compact_radiance(group, entry)['url']
-    (lighting / 'manifest-v8.json').write_text(json.dumps(manifest, indent=2) + '\n')
+    (lighting / 'manifest-v9.json').write_text(json.dumps(manifest, indent=2) + '\n')
 
     pack_furniture(source)
 

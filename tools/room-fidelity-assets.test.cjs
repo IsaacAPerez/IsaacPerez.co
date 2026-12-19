@@ -6,6 +6,7 @@ const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
 const context = { window: {} };
+vm.runInNewContext(fs.readFileSync(path.join(root, 'room/plan.js'), 'utf8'), context);
 vm.runInNewContext(fs.readFileSync(path.join(root, 'room/room-config.js'), 'utf8'), context);
 const config = context.window.ROOM_CONFIG;
 const local = url => {
@@ -65,10 +66,10 @@ test('curated room retains its reviewed geometry and bounded runtime payload', (
       n + model.accessors[primitive.indices ?? primitive.attributes.POSITION].count / 3, 0), 0);
   assert.equal(triangles, 1171155);
   let payload = bytes.length + fs.statSync(local(config.workbenchUrl)).size;
-  assert.equal(Object.keys(manifest.groups).length, 5);
-  assert.equal(manifest.version, 8);
+  assert.equal(Object.keys(manifest.groups).length, 6);
+  assert.equal(manifest.version, 9);
   payload += fs.statSync(local(config.textilesUrl)).size;
-  payload += fs.statSync(local(manifest.reflection.url)).size;
+  payload += fs.statSync(local(manifest.reflection.url)).size + fs.statSync(local(manifest.interior.url)).size;
   for (const group of Object.values(manifest.groups)) {
     assert.ok(group.rgbmRange > 1);
     const atlas = fs.readFileSync(local(group.url));
@@ -112,7 +113,7 @@ test('the walnut room keeps the desktop kit separate from the fixed furnishings'
   assert.equal(doc.buffers[0].byteLength, data.length - bin);
   assert.doesNotMatch(JSON.stringify(doc), /\/Users\/|\/tmp\/|codex-remote-attachments|"uri"/);
   assert.deepEqual(doc.nodes.map(n => n.name).sort(), [
-    'Walnut | Bedside', 'Walnut | Outlet and vine', 'Walnut | Printer', 'Walnut | Project trays',
+    'Walnut | Bedside', 'Walnut | Corner light', 'Walnut | Entry and trim', 'Walnut | Outlet and vine', 'Walnut | Printer', 'Walnut | Project trays',
     'Walnut | Slats and shelf light', 'Workbench | Cable basket', 'Workbench | Desktop kit'
   ]);
   let deskBottom = Infinity;
@@ -160,7 +161,7 @@ test('the gallery ships five stripped WebPs and loads only the doorway in the ma
 
 test('Cycles atlas and room reflection have the expected texel layouts', () => {
   for (const [asset, width, height, range] of [
-    [manifest.groups.studio, 2048, 2048, 8], [manifest.reflection, 1024, 512, 16],
+    [manifest.groups.returns, 1024, 1024, 8], [manifest.groups.studio, 2048, 2048, 8], [manifest.reflection, 1024, 512, 16],
   ]) {
     const bytes = fs.readFileSync(local(asset.url));
     assert.equal(bytes.toString('ascii', 8, 16), 'WEBPVP8L');
@@ -192,5 +193,62 @@ test('replacement bedding is self-contained and matches the cat support grid', (
   for (const row of grid.height_rows) {
     assert.equal(row.length, grid.x_values.length);
     assert.ok(row.every(y => y > .6 && y < .9));
+  }
+});
+
+test('the entrance clears the cases, swings toward the tech bay and matches its collider', () => {
+  const plan = context.window.ROOM_PLAN;
+  const door = config.entranceDoor;
+  const [hx, hy] = door.hinge;
+  const [dx, dy] = door.direction;
+  const [wallScale,,wallDepth,tx,,tz] = plan.move.find(([names]) => names.includes('South wall'))[1];
+  const wall = model.nodes.find(n => n.name === 'South wall');
+  const wallBox = model.accessors[model.meshes[wall.mesh].primitives[0].attributes.POSITION];
+  const jamb = (wall.translation[0] + wallBox.max[0]) * wallScale + tx;
+  assert.ok(Math.abs((wall.translation[2] + wallBox.min[2]) * wallDepth + tz + hy) < .02);
+  assert.ok(Math.abs(hx - jamb - door.width) < .02);
+  assert.equal(config.bounds[0].maxZ, -door.wall);
+  assert.ok(plan.retire.includes('East entrance lintel'));
+  const shoe = config.obstacles.find(o => o.name === 'Shoe collection');
+  const closet = config.obstacles.find(o => o.name === 'Closet');
+  assert.ok(shoe.maxX < jamb && config.spawn.x > jamb + .1 && config.spawn.x < hx - .1);
+  assert.ok(hy + door.width * dy > -closet.maxZ && dx < 0 && dy > .9);
+  assert.ok(Math.abs(-(config.spawn.x-hx)*dy + (-config.spawn.z-hy)*dx) > .12);
+
+  // Compare all the original leaf vertices, including the bevels, against
+  // the player segment. The v6 door was authored at a 30 degree offset.
+  const pivot = model.nodes.find(n => n.name === 'R4 | Entrance open door hinge');
+  const leaf = pivot.children.map(i => model.nodes[i]).find(n => n.name === 'Entrance open door');
+  const a = model.accessors[model.meshes[leaf.mesh].primitives[0].attributes.POSITION];
+  const view = model.bufferViews[a.bufferView];
+  const start = binaryOffset + (view.byteOffset || 0) + (a.byteOffset || 0);
+  const angle = (-30 - door.angle) * Math.PI / 180;
+  let min = Infinity, max = -Infinity, deviation = 0;
+  for (let i = 0; i < a.count; i++) {
+    const offset = start + i * (view.byteStride || 12);
+    const x = bytes.readFloatLE(offset) + leaf.translation[0];
+    const z = bytes.readFloatLE(offset + 8) + leaf.translation[2];
+    const east = Math.cos(angle)*x + Math.sin(angle)*z;
+    const north = Math.sin(angle)*x - Math.cos(angle)*z;
+    const along = dx*east + dy*north;
+    min = Math.min(min, along); max = Math.max(max, along);
+    deviation = Math.max(deviation, Math.abs(-dy*east + dx*north));
+  }
+  assert.ok(Math.abs(min) < .01 && Math.abs(max - door.width) < .01 && deviation < .02,
+    JSON.stringify({min, max, deviation}));
+});
+
+test('all shoe interactions land on the relocated clear fronts', () => {
+  vm.runInNewContext(fs.readFileSync(local('/room/object-play.js'), 'utf8'), context);
+  const name = 'Sneaker clear doors';
+  const targets = context.window.RoomObjectPlay.buildTargets([{ name }]);
+  const mesh = model.meshes[model.nodes.find(n => n.name === name).mesh];
+  const a = model.accessors[mesh.primitives[0].attributes.POSITION];
+  const [sx, sy, sz, tx, ty, tz] = context.window.ROOM_PLAN.move.find(([names]) => names.includes(name))[1];
+  assert.equal(targets.length, 63);
+  for (const { point: [x,y,z] } of targets) {
+    assert.ok(x > a.min[0]*sx + tx && x < a.max[0]*sx + tx);
+    assert.ok(y > a.min[1]*sy + ty && y < a.max[1]*sy + ty);
+    assert.ok(Math.abs(z - (a.min[2]*sz + tz)) < .002);
   }
 });

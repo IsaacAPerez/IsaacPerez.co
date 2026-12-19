@@ -50,15 +50,52 @@
         text(value, x, y + index * lineHeight, size, 400);
       });
     }
+    // The two side panes are generated entirely from the public room assets.
+    // They frame the live About page at the scale of the real ultrawide.
+    function desktop() {
+      var background = ctx.createLinearGradient(0, 0, 260, 622);
+      background.addColorStop(0, '#5238aa');
+      background.addColorStop(.4, '#8363d5');
+      background.addColorStop(1, '#27223f');
+      ctx.fillStyle = background; ctx.fillRect(0, 0, 2048, 622);
+      var data = JSON.stringify(window.ROOM_PLAN || {}, null, 2);
+      var code = (window.ROOM_INTERIOR_GLSL || '').trim();
+      [data, code].forEach(function (source, side) {
+        var x = side ? 1680 : 14;
+        ctx.save();
+        rounded(x, 49, 354, 537, 10); ctx.clip();
+        ctx.fillStyle = '#232038'; ctx.fill();
+        ctx.fillStyle = '#39334e'; ctx.fillRect(x, 49, 354, 36);
+        text(side ? 'interior.glsl' : 'plan.js', x + 88, 73, 14, 500, '#dcd6f6');
+        ['#fa827a', '#e6bb64', '#72b581'].forEach(function (color, i) {
+          ctx.beginPath(); ctx.arc(x + 17 + i * 16, 67, 4, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
+        });
+        source.split('\n').slice(0, 28).forEach(function (line, i) {
+          var y = 105 + 17.5 * i;
+          ctx.font = '12px Menlo, monospace';
+          ctx.fillStyle = '#867e9f'; ctx.fillText(String(i + 1), x + 9, y);
+          var left = x + 36;
+          line.split(/("[^"]*"|\b(?:vec[23]|return|float|inout|void)\b|[.0-9]+)/g).forEach(function (token) {
+            ctx.fillStyle = line.trim().startsWith('//') ? '#928eaa' : token.startsWith('"') ? '#91deb6' :
+              /^[0-9.]/.test(token) ? '#ffb884' : /^[a-z]/.test(token) ? '#e0a4f0' : '#d5d9f5';
+            ctx.fillText(token, left, y); left += ctx.measureText(token).width;
+          });
+        });
+        ctx.restore();
+      });
+      ctx.translate(1024, 317); ctx.scale(.81, .81); ctx.translate(-1024, -311);
+      rounded(228, 0, 1592, 622, 15); ctx.clip();
+    }
     function repaint(notify) {
       if (disposed || !ctx) return;
       ctx.save(); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-      ctx.fillStyle = '#fbfbfd'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      desktop();
+      ctx.fillStyle = '#f1eff8'; ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       // Restrained desktop chrome keeps the page distinct from the monitor bezel.
       ctx.fillStyle = '#e9e9ed'; ctx.fillRect(0, 0, 2048, 55);
       ['#e36a65', '#d5b04e', '#70ad73'].forEach(function (color, index) {
-        ctx.beginPath(); ctx.arc(29 + index * 26, 27, 7, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
+        ctx.beginPath(); ctx.arc(257 + index * 26, 27, 7, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
       });
       rounded(593, 10, 862, 35, 8); ctx.fillStyle = '#f9f9fb'; ctx.fill();
       ctx.textAlign = 'center'; text('isaacperez.co', 1024, 35, 21, 500, '#515157'); ctx.textAlign = 'left';

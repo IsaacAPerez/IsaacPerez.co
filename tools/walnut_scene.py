@@ -35,8 +35,8 @@ board = objects['Desk wall pegboard']
 board.matrix_world = (Matrix.Translation((3, 0, 1.565)) @
                       Matrix.Diagonal((1.6 / 1.85, 1, .56 / .74, 1)) @
                       Matrix.Translation((-3, 0, -1.46)) @ board.matrix_world)
-for name in ('Closet mirror panel', 'Runtime | Closet mirror surface'):
-    objects[name].location.y += .95
+from room_fit import apply
+apply(objects)
 for name in ('R3 | articulated microphone mount', 'R3 | circular panel articulated desk mount',
              'Circular video panel black housing', 'Circular video panel diffuser'):
     objects[name].location.y -= .125
@@ -100,8 +100,8 @@ def area(name, pos, target, size, power, color):
 
 
 objects['Reference | shelf practical'].data.energy = 0
-objects['Reference | late afternoon sun'].data.energy = 1.9
-objects['Reference | window sky'].data.energy = 68
+objects['Reference | late afternoon sun'].data.energy = .36
+objects['Reference | window sky'].data.energy = 90
 objects['Reference | circular panel'].data.energy = 4
 area('Shelf | gallery', (2.88, 3.42, 2.49), (3.05,4.09,2.19), (1.45,.29), 5.2, (1,.72,.49))
 area('Shelf | indirect', (3, 4.103, 2.03), (3, 4.166, 1.83), (1.47, .017), 5.3, (1, .48, .18))
@@ -109,6 +109,10 @@ area('Screen | reflected glow', (3, 4.012, 1.375), (3, 3.55, 1.22), (1.29, .36),
 area('Workbench | task bar', (3, 4.00, 1.615), (3, 3.66, .998), (.82, .028), 6.9, (1, .62, .31))
 area('Ceiling | shade', (2.63, 1.62, 2.56), (2.63, 1.62, 0), (1, 1), 24, (1, .78, .58))
 area('Bedroom | softbox bounce', (3.7, 1.32, 2.32), (2.6, 4.12, 1.18), (1.6, 1.3), 9, (1, .72, .48))
+area('Corner | reflected bar', (3.985, 4.012, .88), (3.748, 4.2, .8), (.027, 1.38), 8.7, (1,.60,.31))
+area('Corner | skirt', (3.976, 3.87, .088), (3.94, 3.8, .004), (.114,.04), 1.1, (1,.65,.34))
+area('Hall | glow', (3.48, -1.17, 2.56), (3.48, -1.52, 0), (1.46,.68), 41, (1,.76,.48))
+area('Hall | doorway', (3.34,-.335,2.14), (3.32,1.66,.38), (.67,.71), 10, (1,.77,.55))
 area('Closet | wash', (4.025, 1.69, 1.95), (4.27, 1.69, .7), (.65, .05), 2.8, (1, .63, .34))
 area('Reading | wall', (1.854, 3.953, .925), (1.854, 4.2, 1.18), (.16, .115), 2.5, (1, .44, .14))
 area('Reading | tray', (1.854, 3.85, .868), (1.86, 3.79, .76), (.22, .22), .8, (1, .51, .21))
@@ -118,9 +122,9 @@ data = bpy.data.cameras.new('Studio')
 camera = bpy.data.objects.new('Studio', data)
 scene.collection.objects.link(camera)
 scene.camera = camera
-camera.location = (2.03, .685, 1.58)
-data.lens = 30
-aim(camera, (2.17, 4.16, 1.304))
+camera.location = (3.29, .89, 1.55)
+data.lens = 16.7
+aim(camera, (1.85, 4.0, 1.18))
 scene.render.resolution_x, scene.render.resolution_y = 1200, 800
 scene.render.resolution_percentage = 100
 scene.render.engine = 'CYCLES'

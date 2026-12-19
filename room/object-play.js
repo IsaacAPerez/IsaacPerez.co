@@ -73,12 +73,13 @@
     var result = [], names = objects.map(function (o) { return o.name; }).join('\n');
     var detailIgnoreNames = objects.filter(function (o) { return /^Detail \| Material batch \|/.test(o.name); }).map(function (o) { return o.name; });
     if (/Sneaker clear doors/.test(names)) {
+      var scale = window.ROOM_PLAN.shoeScale, front = -.365 - window.ROOM_PLAN.entrance.wall;
       for (var col = 0; col < 9; col++) {
         for (var row = 0; row < (col < 6 ? 8 : 5); row++) {
-          var x = .26 + col * .37, y = .075 + row * .248 + .12;
+          var x = (.26 + col * .37) * scale, y = .075 + row * .248 + .12;
           var title = SHOE_TITLES[(col + 1) + ':' + (row + 1)] || SHOE_COLORS[col][row] + ' sneakers';
           result.push(target('shoe-' + (col + 1) + '-' + (row + 1), 'shoe', title,
-            [x - .1745, y - .1145, -.3665], [x + .1745, y + .1145, -.3635], [0, 0, -1],
+            [x - .1745 * scale, y - .1145, front - .0015], [x + .1745 * scale, y + .1145, front + .0015], [0, 0, -1],
             { case: { column: col + 1, row: row + 1 },
               ignoreNames: ['Sneaker clear doors', 'Sneaker case frame'] }));
         }
