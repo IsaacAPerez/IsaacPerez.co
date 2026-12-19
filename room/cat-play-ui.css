@@ -1,40 +1,7 @@
-.cat-controls{z-index:3}.cat-controls #cat-play-toggle{white-space:nowrap}
-#cat-play-panel{width:min(330px,calc(100vw - 36px));max-height:calc(100svh - 190px);overflow:auto;overscroll-behavior:contain;padding:20px 22px;border:1px solid #ffffffa6;border-radius:20px;background:rgba(251,251,253,.98);box-shadow:0 12px 40px #0003;backdrop-filter:blur(16px)}
-#cat-play-panel .panel-heading{margin-bottom:9px}#cat-play-panel .panel-heading h2{font-size:23px}
-.cat-play-intro{font-size:11px;line-height:1.5;color:var(--muted);margin-bottom:15px}
-.cat-play-row{display:flex;align-items:center;gap:7px;padding:10px 0;border-top:1px solid var(--line)}
-.cat-play-row strong{flex:1;font-size:12px;font-weight:650}
-.cat-play-row button,.cat-ball-button{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#fff;color:var(--ink);font-size:11px;font-weight:600}
-.cat-ball-button{width:100%;margin-top:8px;background:var(--ink);color:#fff;border-color:var(--ink)}
-.cat-roam-controls{display:flex;gap:8px;margin-top:14px}.cat-roam-controls .round-button{flex:1;margin:0;padding:8px;font-size:10px;border:1px solid var(--line)}
-.cat-play-status{font-size:11px;line-height:1.4;color:var(--muted);min-height:32px;margin-top:13px}
-.cat-play-open .ambience-toggle,.cat-play-open .photo-quest-toggle{visibility:hidden}
-.hop-button{border:1px solid #fff8;border-radius:25px;min-height:44px;padding:10px 17px;background:#fbfbfdeb;color:var(--ink);font-size:12px;font-weight:650}
-.cat-play-open .hop-button,.photo-open .hop-button,.ambience-open .hop-button{visibility:hidden}
-@media(max-width:760px){#cat-play-panel{max-height:calc(100svh - 156px)}.hop-button{margin-left:auto}.toolbar .reset{margin-left:0}}
-@media(max-height:500px){#cat-play-panel{max-height:calc(100svh - 142px)}}
-
-/* The launcher lives in the room's Explore menu; the cat sheet owns this rail. */
-.cat-controls{position:static;width:0;height:0}
-#cat-play-panel{position:absolute;z-index:8;top:97px;right:32px;width:min(350px,calc(100vw - 36px));max-height:calc(100svh - 129px);border-color:var(--room-panel-line);border-radius:22px;background:var(--room-panel);color:var(--room-panel-ink);box-shadow:0 18px 54px #1f1a1438}
-#cat-play-panel .panel-heading{position:sticky;top:-20px;z-index:1;padding:7px 0 12px;background:var(--room-panel)}
-#cat-play-panel .eyebrow{color:#8b523b}
-.cat-play-row{border-color:var(--room-panel-line)}
-.cat-play-row button,.cat-ball-button,.cat-roam-controls .round-button{border-color:var(--room-panel-line);background:#fffdf9;color:var(--room-panel-ink)}
-.cat-ball-button{background:#29241e;color:#fffaf2;border-color:#29241e}
-.cat-play-status,.cat-play-intro,.cat-notice{color:var(--room-panel-muted)}
-.cat-notice{background:#f1e9dd}
-.hop-button{border-color:#ffffffaa;background:rgba(250,247,241,.97);color:#29241e}
-
-@media(max-width:760px),(pointer:coarse){
- #cat-play-panel{top:calc(env(safe-area-inset-top) + 12px);right:calc(env(safe-area-inset-right) + 12px);bottom:calc(env(safe-area-inset-bottom) + 12px);left:calc(env(safe-area-inset-left) + 12px);width:auto;max-height:none;padding:19px 20px;box-shadow:0 22px 72px #1f1a1452}
- #cat-play-panel .panel-heading{top:-19px}
- .cat-play-row{flex-wrap:wrap;gap:8px}
- .cat-play-row button{min-width:58px}
- .hop-button{bottom:calc(env(safe-area-inset-bottom) + 78px);margin:0}
-}
-
-@media(max-height:560px) and (max-width:760px), (max-height:560px) and (pointer:coarse){
- #cat-play-panel{top:calc(env(safe-area-inset-top) + 8px);right:calc(env(safe-area-inset-right) + 8px);bottom:calc(env(safe-area-inset-bottom) + 8px);left:calc(env(safe-area-inset-left) + 8px);padding:14px 16px}
- .hop-button{bottom:calc(env(safe-area-inset-bottom) + 64px)}
-}
+.cat-play-row, .cat-roam-controls { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+.cat-play-row strong { flex: 1; }
+.cat-play-row button { width: 60px; background: #fffc; }
+.cat-roam-controls button { flex: 1; padding-inline: 6px; font-size: 13px; background: #211d1610; }
+.cat-ball-button { width: 100%; color: white; background: var(--accent); }
+#experience .cat-ball-button:enabled:hover { background: #224836; }
+#cat-play-status, .cat-notice { font-size: 14px; text-wrap: pretty; }

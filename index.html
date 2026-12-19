@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fbfbfd">
-  <meta name="description" content="Preview Isaac Perez’s plans for his room, then explore the 3D space at eye level or toy height with Mimi and Charlie.">
+  <meta name="description" content="Explore Isaac Perez’s 3D room at eye level, from his walnut workspace to his sneaker collection. Meet Mimi and Charlie along the way.">
   <meta name="author" content="Isaac Perez">
   <meta property="og:title" content="Isaac Perez — Explore my room">
-  <meta property="og:description" content="Five views of my next room and a walk through it with Mimi and Charlie.">
+  <meta property="og:description" content="Explore my room at eye level with Mimi and Charlie, from the desk to the sneaker wall.">
   <meta property="og:type" content="website">
   <!-- Direct MP4 for compatible link-preview clients; image remains the fallback. -->
   <meta property="og:video" content="https://isaacperez.co/room/media/room-share-v6.mp4">
@@ -24,78 +24,104 @@
   <meta property="og:locale" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Isaac Perez — Explore my room">
-  <meta name="twitter:description" content="Five views of my next room and a walk through it with Mimi and Charlie.">
+  <meta name="twitter:description" content="Explore my room at eye level with Mimi and Charlie, from the desk to the sneaker wall.">
   <meta name="twitter:image" content="https://isaacperez.co/room/media/room-share-v6.jpg">
   <meta name="twitter:image:alt" content="The original interactive room with the sneaker wall and desk">
   <link rel="canonical" href="https://isaacperez.co/">
   <title>Isaac Perez — Explore my room</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="/room/styles.css?v=8">
-  <link rel="stylesheet" href="/room/object-play.css">
-  <link rel="stylesheet" href="/room/photo-safari.css">
-  <link rel="stylesheet" href="/room/cat-play-ui.css">
-  <link rel="stylesheet" href="/room/toy-feedback.css">
+  <link rel="stylesheet" href="/room/styles.css?v=11">
+  <link rel="stylesheet" href="/room/object-play.css?v=11">
+  <link rel="stylesheet" href="/room/photo-safari.css?v=11">
+  <link rel="stylesheet" href="/room/cat-play-ui.css?v=11">
   <script src="/room/plan.js?v=10" defer></script>
   <script src="/room/lens.js?v=9" defer></script>
   <script src="/room/interior.js?v=9" defer></script>
-  <script src="/room/room-config.js?v=10" defer></script>
+  <script src="/room/room-config.js?v=11" defer></script>
   <script src="/room/portfolio.js" defer></script>
   <script src="/room/monitor-screen.js?v=9" defer></script>
   <script src="/room/room-audio.js" defer></script>
-  <script src="/room/interface.js?v=8" defer></script>
+  <script src="/room/interface.js?v=11" defer></script>
   <script src="/room/cat-behaviors.js?v=10" defer></script>
   <script src="/room/mimi.js" defer></script>
   <script src="/room/cat-play.js" defer></script>
   <script src="/room/renderer-math.js" defer></script>
-  <script src="/room/viewer.js?v=10" defer></script>
-  <script src="/room/cat-play-ui.js" defer></script>
-  <script src="/room/object-play.js?v=10" defer></script>
-  <script src="/room/photo-safari.js?v=9" defer></script>
-  <script src="/room/toy-feedback.js" defer></script>
+  <script src="/room/walk.js?v=11" defer></script>
+  <script src="/room/viewer.js?v=11" defer></script>
+  <script src="/room/cat-play-ui.js?v=11" defer></script>
+  <script src="/room/object-play.js?v=11" defer></script>
+  <script src="/room/photo-safari.js?v=11" defer></script>
   <link rel="stylesheet" href="/css/voice-assistant.css">
   <script src="/js/voice-assistant.js" data-voice-site="personal" defer></script>
 </head>
 <body>
   <main id="experience">
-    <canvas id="room-canvas" tabindex="0" aria-label="First person 3D room. Drag to look. Use W A S D or arrow keys to move. Space jumps at toy height. E uses a nearby object. Escape releases the mouse."></canvas>
-    <img id="room-cover" src="/room/media/concept/doorway.webp" width="1086" height="1448" fetchpriority="high" alt="Concept render of my room from the doorway, with a walnut desk wall beside an olive bed.">
+    <h1 class="visually-hidden">Isaac Perez’s room</h1>
+    <canvas id="room-canvas" tabindex="0" aria-label="Explore the room at eye level. Drag to look, tap the floor to walk, or choose a view. Use arrow keys to walk and turn, Page Up or Page Down to tilt and E to inspect."></canvas>
+    <img id="room-cover" src="/room/media/concept/doorway.webp" width="1086" height="1448" fetchpriority="high" alt="">
+    <section id="welcome" aria-label="Room loading">
+      <div class="load-card glass">
+        <span class="progress-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM16.5 7.5l-2.7 6.3-6.3 2.7 2.7-6.3Z"/></svg></span>
+        <p id="loading-status" role="status">Loading room</p>
+        <progress id="loading-progress" max="1" aria-label="Loading room"></progress>
+        <button id="retry-room" hidden>Reload</button>
+      </div>
+      <a href="/about/">Read about Isaac ↗</a>
+    </section>
     <header class="topbar">
-      <a class="title" href="/about/" aria-label="Read about Isaac Perez"><h1>Isaac's room</h1><p>About Isaac <span aria-hidden="true">↗</span></p></a>
-      <button class="actions-toggle" id="actions-toggle" type="button" aria-expanded="false" aria-controls="action-list">Explore <span aria-hidden="true">☰</span></button>
+      <button id="about-isaac" class="glass" aria-haspopup="dialog" aria-label="About Isaac Perez">
+        <picture><source type="image/avif" srcset="/isaac.avif"><img width="34" height="34" src="/isaac.JPG" alt=""></picture>
+        Isaac Perez
+      </button>
+      <button class="glass" id="actions-toggle" aria-label="Room options" aria-expanded="false" aria-controls="action-list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
     </header>
-    <div class="action-list" id="action-list" role="group" aria-label="Explore room features">
-      <p class="action-list-label" aria-hidden="true">In this room</p>
-      <button class="round-button" id="concept-toggle" aria-haspopup="dialog" type="button">Room gallery</button>
-      <button class="round-button" id="film-toggle" aria-haspopup="dialog" type="button">Watch the film</button>
-      <button class="round-button" id="cat-play-toggle" aria-expanded="false" aria-controls="cat-play-panel" type="button" hidden>Play with the cats</button>
-      <button class="round-button ambience-toggle" id="ambience-toggle" aria-expanded="false" aria-controls="ambience" type="button">Music &amp; lights</button>
+    <div id="dismiss-layer" hidden></div>
+    <div class="sheet menu" id="action-list" role="group" aria-label="Room options" hidden>
+      <button id="ambience-toggle" aria-expanded="false" aria-controls="ambience"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm6 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z"/></svg>Music &amp; lights</button>
+      <button id="cat-play-toggle" aria-expanded="false" aria-controls="cat-play-panel" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20c-5-1-2-5-1-6l3-3q3-3 6 0l3 3c1 1 4 5-1 6-2 0-3-1-5-1s-3 1-5 1ZM3 7q3 0 2 4-3 1-2-4ZM8 3q3-1 2 4-3 1-2-4Zm8 0q-3-1-2 4 3 1 2-4Zm5 4q-3 0-2 4 3 1 2-4Z"/></svg>Mimi &amp; Charlie</button>
+      <button id="photo-quest-toggle" aria-expanded="false" aria-controls="photo-quest" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h2l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z"/></svg>Postcard</button>
+      <hr>
+      <button id="concept-toggle" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 6a2 2 0 0 1 2-2h15a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2ZM3 16l5-5 4 4 4-4 5 5M16 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0"/></svg>Room gallery</button>
+      <button id="film-toggle" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 6a2 2 0 0 1 2-2h15a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2ZM10 8.5v7l5.5-3.5Z"/></svg>Watch the film</button>
+      <button id="guide-toggle" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4m4-7v10m5-14v18m5-14v10m4-8v6"/></svg>AI voice guide</button>
+      <hr>
+      <button id="help-toggle" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM9 9a3 3 0 0 1 6 0c0 2-3 2-3 5m0 3v.2"/></svg>How to explore</button>
+      <button id="hide-controls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3m8 0h3a1 1 0 0 1 1 1v3m0 8v3a1 1 0 0 1-1 1h-3m-8 0H5a1 1 0 0 1-1-1v-3"/></svg>Hide controls</button>
     </div>
+    <dialog id="help" aria-labelledby="help-title">
+      <div class="panel-heading"><h2 id="help-title">How to explore</h2><button aria-label="Close help" id="help-close">×</button></div>
+      <p>Drag to look around. Tap the floor to walk or an object to look closer.</p>
+      <p>Choose a view from the compass or use the arrows to move between places.</p>
+      <p class="keyboard-help">Use WASD to walk, arrow keys to turn or move, Page Up and Page Down to tilt, and E to inspect.</p>
+      <p>Tap once to bring hidden controls back.</p>
+      <a href="/about/">Read about Isaac ↗</a>
+    </dialog>
     <div class="cat-controls" role="group" aria-label="Roaming cats">
-      <section id="cat-play-panel" aria-labelledby="cat-play-title" hidden>
-        <div class="panel-heading"><div><p class="eyebrow">Mimi &amp; Charlie</p><h2 id="cat-play-title">Say hello.</h2></div><button id="cat-play-close" aria-label="Close cat play">×</button></div>
-        <p class="cat-play-intro">They roam on their own. Call them over, give a nearby cat a pet, or roll a ball across the floor.</p>
+      <section class="sheet" id="cat-play-panel" aria-labelledby="cat-play-title" hidden>
+        <div class="panel-heading"><h2 id="cat-play-title">Mimi &amp; Charlie</h2><button id="cat-play-close" aria-label="Close cat play">×</button></div>
         <div class="cat-play-row"><strong>Mimi</strong><button data-cat-action="call" data-cat-id="mimi">Call</button><button data-cat-action="pet" data-cat-id="mimi">Pet</button></div>
         <div class="cat-play-row"><strong>Charlie</strong><button data-cat-action="call" data-cat-id="charlie">Call</button><button data-cat-action="pet" data-cat-id="charlie">Pet</button></div>
         <button class="cat-ball-button" id="cat-roll-ball">Roll a ball</button>
         <div class="cat-roam-controls"><button class="round-button" id="mimi-toggle" hidden>Pause Mimi</button><button class="round-button" id="charlie-toggle" hidden>Pause Charlie</button></div>
         <p class="cat-notice" id="mimi-notice" role="status" hidden></p>
         <p class="cat-notice" id="charlie-notice" role="status" hidden></p>
-        <p id="cat-play-status" class="cat-play-status" role="status" aria-live="polite">Meet the cats wherever they wander.</p>
+        <p id="cat-play-status" class="cat-play-status" role="status" aria-live="polite"></p>
       </section>
     </div>
-    <aside class="ambience" id="ambience" aria-labelledby="ambience-title" hidden>
-      <div class="panel-heading"><div><p class="eyebrow">Make yourself at home</p><h2 id="ambience-title">Set the mood.</h2></div><button id="ambience-close" aria-label="Close music and lights">×</button></div>
+    <aside class="sheet" id="ambience" aria-labelledby="ambience-title" hidden>
+      <div class="panel-heading"><h2 id="ambience-title">Music &amp; lights</h2><button id="ambience-close" aria-label="Close music and lights">×</button></div>
       <section aria-labelledby="music-title">
-        <div class="control-heading"><h3 id="music-title">On the speakers</h3><button id="music-play" class="music-play" aria-label="Play music">Play</button></div>
+        <div class="control-heading"><h3 id="music-title">Music</h3><button id="music-play" class="music-play" aria-label="Play music">Play</button></div>
         <div class="segmented" role="group" aria-label="Music style"><button data-music-style="lofi" aria-pressed="true">Lofi</button><button data-music-style="house" aria-pressed="false">House</button></div>
         <div class="control-heading"><label for="music-volume">Volume</label><output id="music-volume-value" for="music-volume">20%</output></div>
         <input id="music-volume" type="range" min="0" max="100" value="20" step="1">
-        <p id="music-status" class="control-note" role="status">Music starts when you enter.</p>
+        <p id="music-status" class="control-note" role="status">Music paused.</p>
       </section>
       <section aria-labelledby="lights-title">
-        <h3 id="lights-title">Room lighting</h3>
+        <h3 id="lights-title">Lighting</h3>
         <div class="segmented" role="group" aria-label="Lighting mood"><button data-light-preset="day" aria-pressed="true">Day</button><button data-light-preset="warm" aria-pressed="false">Warm</button><button data-light-preset="night" aria-pressed="false">Night</button></div>
+        <details><summary>Adjust lights</summary>
         <div class="control-heading"><label for="light-daylight">Daylight</label><output id="light-daylight-value" for="light-daylight">100%</output></div>
         <input id="light-daylight" data-light="daylight" type="range" min="0" max="100" value="100">
         <div class="control-heading"><label for="light-lamps">Bedroom lamps</label><output id="light-lamps-value" for="light-lamps">100%</output></div>
@@ -104,51 +130,43 @@
         <input id="light-bathroom" data-light="bathroom" type="range" min="0" max="100" value="100">
         <div class="control-heading"><label for="light-warmth">Lamp warmth</label><output id="light-warmth-value" for="light-warmth">35%</output></div>
         <input id="light-warmth" data-light="warmth" type="range" min="0" max="100" value="35">
+        </details>
       </section>
     </aside>
-    <section class="desk-controls" id="desk-controls" aria-labelledby="desk-control-title" hidden>
-      <div class="desk-heading"><h2 id="desk-control-title">Desk height</h2><output id="desk-height-value" for="desk-height">100 cm</output></div>
-      <div class="desk-presets" role="group" aria-label="Desk position">
+    <section class="sheet" id="desk-controls" aria-labelledby="desk-control-title" hidden>
+      <div class="panel-heading"><h2 id="desk-control-title">Desk height</h2><output id="desk-height-value" for="desk-height">100 cm</output><button id="desk-close" aria-label="Close desk controls">×</button></div>
+      <div class="segmented" role="group" aria-label="Desk position">
         <button data-desk-height="sit" aria-pressed="false">Sit</button>
         <button data-desk-height="stand" aria-pressed="true">Stand</button>
       </div>
       <label class="visually-hidden" for="desk-height">Desk height in centimetres</label>
       <input id="desk-height" type="range" min="0.748" max="0.998" step="0.005" value="0.998" aria-valuetext="100 centimetres" disabled>
-      <p id="desk-status" role="status">Adjust your workspace.</p>
+      <p id="desk-status" role="status"></p>
     </section>
-    <div class="reticle" aria-hidden="true"></div>
-    <section class="welcome" id="welcome" aria-labelledby="welcome-title">
-      <p class="eyebrow">Room concept</p>
-      <h2 id="welcome-title">Welcome to<br>my corner of the world.</h2>
-      <p>I’m reworking the room I share with Mimi and Charlie. Come take a look.</p>
-      <button class="primary" id="enter-room" disabled>Enter the room <span aria-hidden="true">↗</span></button>
-      <button class="gallery-link" id="welcome-gallery" aria-haspopup="dialog" type="button">See the five renders <span aria-hidden="true">→</span></button>
-      <div class="welcome-links">
-        <button class="about-link" id="about-isaac" aria-haspopup="dialog">A little about me</button>
-        <a class="about-link" href="/about/">Read the site instead</a>
+    <div id="walk-point" aria-hidden="true"></div>
+    <div id="room-controls">
+      <p id="gesture-hint" hidden>Drag to look · Tap the floor to walk</p>
+      <div id="context-actions">
+        <button class="glass" id="desk-toggle" aria-controls="desk-controls" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16V4m-3 3 3-3 3 3m-6 6 3 3 3-3M11 10h11m-9 0v10m7-10v10"/></svg>Height</button>
+        <button class="glass" id="inspect-object" hidden><span>Look closer</span></button>
       </div>
-      <p class="loading" id="loading-status" role="status">Loading the room…</p>
-    </section>
-    <button class="inspect" id="inspect-object" hidden><kbd>E</kbd> <span>Look closer</span></button>
-    <footer class="toolbar">
-      <div class="camera-modes" role="group" aria-label="Camera height">
-        <button data-camera="human" aria-pressed="true">Eye level</button>
-        <button data-camera="toy" aria-pressed="false">Toy height</button>
-        <button data-camera="overview" aria-pressed="false">Overview</button>
+      <div id="places" class="sheet menu" role="group" aria-label="Choose a view" hidden>
+        <button id="reset-view" data-destination="entrance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17m-4-9h.4"/></svg><span>Entrance</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button>
+        <button data-destination="desk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15h18M5 15v6m14-6v6M12 12v3M5 4h14v8H5z"/></svg><span>Desk</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button>
+        <button data-destination="bed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19V9m20 10v-5a2 2 0 0 0-2-2H2m0 5h20m-17-5V6h14v6M12 9v3"/></svg><span>Bedside</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button>
+        <button data-destination="printer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6z"/></svg><span>Printer</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button>
+        <button data-destination="sneakers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9c0-1 1-1 2 0 2 2 4 1 6-2l5 5 4 1q2 1 1 5H3q-2-2 0-9ZM3 15h18m-8-6-2 2m4 0-2 2"/></svg><span>Sneakers</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button>
+        <button data-destination="closet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v17H3zM12 3v17m-3-9v2m6-2v2M5 21v-1m14 1v-1"/></svg><span>Closet</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button>
       </div>
-      <p class="movement-hint"><kbd>W A S D</kbd> move <span id="hop-hint" hidden>· <kbd>Space</kbd> hop </span><span>·</span> drag to look</p>
-      <button class="hop-button" id="jump-button" type="button" hidden aria-label="Hop at toy height">Hop</button>
-      <button class="reset" id="reset-view" aria-label="Return to the entrance">↺ <span>Entrance</span></button>
-    </footer>
-    <p class="mobile-look-hint" aria-hidden="true">Drag the room to look</p>
-    <div class="touch-pad" role="group" aria-label="Hold an arrow to move through the room">
-      <button data-move="forward" aria-label="Move forward">↑</button>
-      <button data-move="left" aria-label="Move left">←</button>
-      <span class="touch-pad-center" aria-hidden="true">Move</span>
-      <button data-move="back" aria-label="Move backward">↓</button>
-      <button data-move="right" aria-label="Move right">→</button>
+      <nav class="glass" id="journey" aria-label="Explore the room">
+        <button id="previous-place" aria-label="Previous view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+        <button id="places-toggle" aria-expanded="false" aria-controls="places" aria-label="Choose a view">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM16.5 7.5l-2.7 6.3-6.3 2.7 2.7-6.3Z"/></svg><span aria-live="polite" id="place-name">Entrance</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 14 5-5 5 5"/></svg>
+        </button>
+        <button id="next-place" aria-label="Next view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+      </nav>
     </div>
-    <p class="study-note">A small world of work, hobbies, sneakers, and cats</p>
+    <button id="restore-controls" class="visually-hidden" hidden>Show controls</button>
     <noscript><p class="no-script">The room needs JavaScript. <a href="/about/">Read about Isaac instead.</a></p></noscript>
     <dialog id="object-dialog" aria-labelledby="object-title">
       <div class="panel-heading"><p class="eyebrow" id="object-kicker">Look closer</p><button id="object-close" aria-label="Close object details">×</button></div>
@@ -159,9 +177,9 @@
       <figure id="concept-gallery" hidden>
         <a id="concept-zoom" target="_blank" rel="noopener" aria-label="Open the full render in a new tab"><img id="concept-image" width="1086" height="1448" alt=""></a>
         <figcaption>
-          <button type="button" aria-label="Previous render" id="concept-prev">←</button>
+          <button type="button" aria-label="Previous render" id="concept-prev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
           <div aria-live="polite" aria-atomic="true"><span id="concept-count"></span><strong id="concept-name"></strong></div>
-          <button type="button" aria-label="Next render" id="concept-next">→</button>
+          <button type="button" aria-label="Next render" id="concept-next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
         </figcaption>
       </figure>
       <div id="portfolio-contact" hidden></div>

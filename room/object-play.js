@@ -3,7 +3,7 @@
 
   // The mesh builder batches repeated props by material. These small interaction
   // volumes follow its authored coordinates; sceneObjects gates their existence.
-  var REACH = 2.5;
+  var REACH = 2.5, TAP_REACH = 5.5;
   // Bottom-up case colors from the authored scene palette. These describe the
   // rendered pairs, not authenticated product names or a physical inventory.
   var SHOE_COLORS = [
@@ -53,17 +53,45 @@
     return near >= 0 ? near : null;
   }
   function selectTarget(state, targets, visible) {
-    if (!state || !state.loaded || state.mode === 'overview') return null;
-    var origin = point(state.position), direction = forward(state), best = null;
+    if (!state || !state.loaded) return null;
+    return intersect(point(state.position), forward(state), targets, visible, REACH);
+  }
+  function intersect(origin, direction, targets, visible, reach) {
+    var best = null;
     targets.forEach(function (target) {
       if (target.normal && dot(direction, target.normal) >= -.04) return;
       var distance = rayBox(origin, direction, target.bounds);
-      if (distance === null || distance > (target.reach || REACH) || (best && distance >= best.distance)) return;
+      if (distance === null || distance > (target.reach || reach) || (best && distance >= best.distance)) return;
       var hit = origin.map(function (v, i) { return v + direction[i] * distance; });
       if (visible && !visible(hit, target)) return;
       best = Object.assign({}, target, { distance: distance, hitPoint: hit });
     });
     return best;
+  }
+  // A tap already identifies a screen point, so visible objects across the
+  // room are accessible without bringing up a permanent proximity button.
+  function tappedTarget(ray, targets, visible) {
+    var origin = ray.origin, direction = ray.direction;
+    var exact = intersect(origin, direction, targets, visible, TAP_REACH);
+    if (exact || !(ray.focalLength > 0)) return exact;
+
+    // Help fingers pick tiny figures without growing boxes across adjacent
+    // cases. A direct hit always wins. For a miss, compare angular separation
+    // from each centre against the same small radius in CSS pixels.
+    var nearest = null, radius = 18;
+    targets.forEach(function (item) {
+      if (item.kind !== 'collectible' && item.kind !== 'keychain') return;
+      if (dot(direction, item.normal) >= -.04) return;
+      var delta = item.point.map(function (v, i) { return v - origin[i]; });
+      var depth = dot(delta, direction);
+      if (depth <= 0 || depth > TAP_REACH) return;
+      var offset = delta.map(function (v, i) { return v - direction[i] * depth; });
+      var pixels = ray.focalLength * Math.hypot(...offset) / depth;
+      if (pixels >= radius || (visible && !visible(item.point, item))) return;
+      radius = pixels;
+      nearest = Object.assign({}, item, { distance: Math.hypot(...delta), hitPoint: item.point });
+    });
+    return nearest;
   }
   function target(id, kind, title, min, max, normal, extra) {
     return Object.assign({ id: id, kind: kind, title: title, bounds: { min: min, max: max },
@@ -74,8 +102,8 @@
     var detailIgnoreNames = objects.filter(function (o) { return /^Detail \| Material batch \|/.test(o.name); }).map(function (o) { return o.name; });
     if (/Sneaker clear doors/.test(names)) {
       var scale = window.ROOM_PLAN.shoeScale, front = -.365 - window.ROOM_PLAN.entrance.wall;
-      for (var col = 0; col < 9; col++) {
-        for (var row = 0; row < (col < 6 ? 8 : 5); row++) {
+      for (var col = 0; col < SHOE_COLORS.length; col++) {
+        for (var row = 0; row < SHOE_COLORS[col].length; row++) {
           var x = (.26 + col * .37) * scale, y = .075 + row * .248 + .12;
           var title = SHOE_TITLES[(col + 1) + ':' + (row + 1)] || SHOE_COLORS[col][row] + ' sneakers';
           result.push(target('shoe-' + (col + 1) + '-' + (row + 1), 'shoe', title,
@@ -154,21 +182,39 @@
     if (className) element.className = className;
     return element;
   }
+  function caseLocation(location) {
+    // Facing the shoe wall, positive room X runs to the viewer's left.
+    var locator = node('div', '', 'case-location');
+    var wall = node('div', '', 'case-map');
+    wall.setAttribute('aria-hidden', 'true');
+    SHOE_COLORS.forEach(function (rows, x) {
+      var column = node('div');
+      rows.forEach(function (_, y) {
+        var selected = location.column === x + 1 && location.row === y + 1;
+        column.append(node('span', '', selected ? 'selected' : ''));
+      });
+      wall.append(column);
+    });
+    locator.append(wall, node('p', 'Column ' + location.column + ' · Row ' + location.row));
+    return locator;
+  }
   function init(options) {
     options = options || {};
     var room = options.room, host = options.host || document.getElementById('experience');
     if (!room || !host) return null;
     var disposed = false, aimed = null, opened = null, revision = 0, returnFocus = null;
     var targets = null, monitorTarget = null, monitorBaseY = null, deskOffset = 0, lastCameraKey = null;
-    var cue = node('button', '', 'object-use'); cue.id = 'object-use'; cue.type = 'button'; cue.hidden = true;
+    var cue = node('button', '', 'object-use glass'); cue.id = 'object-use'; cue.type = 'button'; cue.hidden = true;
     cue.setAttribute('aria-haspopup', 'dialog'); cue.setAttribute('aria-controls', 'object-play-dialog');
-    var cueKey = node('kbd', 'E'), cueLabel = node('span'); cueKey.setAttribute('aria-hidden', 'true'); cue.append(cueKey, cueLabel);
+    var cueLabel = node('span'); cue.append(cueLabel);
+    cue.setAttribute('aria-keyshortcuts', 'E');
     var dialog = node('dialog', '', 'object-play-dialog'); dialog.id = 'object-play-dialog'; dialog.setAttribute('aria-labelledby', 'object-play-title');
     var heading = node('div', '', 'panel-heading'), headingCopy = node('div'), eyebrow = node('p', '', 'eyebrow');
     var title = node('h2'); title.id = 'object-play-title';
     var close = node('button', '×'); close.type = 'button'; close.setAttribute('aria-label', 'Close object');
     headingCopy.append(eyebrow, title); heading.append(headingCopy, close);
-    var body = node('div', '', 'object-play-body'); dialog.append(heading, body); host.append(cue, dialog);
+    var body = node('div', '', 'object-play-body'); dialog.append(heading, body);
+    (host.querySelector('#context-actions') || host).append(cue); host.append(dialog);
 
     function ensureTargets(state) {
       if (targets || !state || !state.loaded) return;
@@ -197,13 +243,16 @@
 
     function blocked() {
       return document.hidden || !host.classList.contains('entered') || !!document.querySelector('dialog[open]') ||
-        host.classList.contains('menu-open') || ['references', 'ambience', 'cat-play-panel', 'photo-quest'].some(function (id) {
+        host.matches('.menu-open, .places-open, .desk-open, .clear-view') || ['references', 'ambience', 'cat-play-panel', 'photo-quest'].some(function (id) {
           var panel = document.getElementById(id); return panel && !panel.hidden;
         });
     }
     function visibility(hit, item) {
       if (typeof room.visibility !== 'function') return false;
-      var response = room.visibility(hit, { ignoreNames: item.ignoreNames || [], tolerance: .018 });
+      // The ray is already inside the viewport. Use visibility for occlusion
+      // only, as its default centre angles exclude taps near wide-screen edges.
+      var response = room.visibility(hit, { ignoreNames: item.ignoreNames || [],
+        horizontalAngle: Math.PI, verticalAngle: Math.PI });
       return typeof response === 'boolean' ? response : !!(response && response.visible);
     }
     function update(force) {
@@ -213,7 +262,7 @@
       if (state) ensureTargets(state);
       var position = state && state.position;
       var cameraKey = isBlocked ? 'blocked' : [
-        state && state.loaded, state && state.mode,
+        state && state.loaded,
         position && position.x, position && position.y, position && position.z,
         state && state.yaw, state && state.pitch, deskOffset
       ].join('|');
@@ -225,13 +274,13 @@
       if (cue.hidden !== !hasAim) cue.hidden = !hasAim;
       if (host.classList.contains('object-aimed') !== hasAim) host.classList.toggle('object-aimed', hasAim);
       if (aimed && aimed.id !== previousId) {
-        cueLabel.textContent = 'Use · ' + aimed.title;
-        cue.setAttribute('aria-label', 'Use ' + aimed.title + (aimed.case ? ', column ' + aimed.case.column + ', row ' + aimed.case.row : ''));
+        cueLabel.textContent = aimed.kind === 'monitor' ? 'Portfolio' : aimed.title;
+        cue.setAttribute('aria-label', 'Inspect ' + aimed.title + (aimed.case ? ', column ' + aimed.case.column + ', row ' + aimed.case.row : ''));
       }
       return aimed;
     }
     function monitor(token) {
-      var status = node('p', 'Loading Isaac’s site…'); status.setAttribute('role', 'status'); body.append(status);
+      var status = node('p', 'Loading…'); status.setAttribute('role', 'status'); body.append(status);
       var loader = options.loadPortfolio || window.loadRoomPortfolio;
       Promise.resolve().then(function () {
         if (typeof loader !== 'function') throw new Error('Portfolio loader unavailable');
@@ -256,23 +305,27 @@
         var link = node('a', 'Read about Isaac'); link.href = '/about/'; body.append(link);
       });
     }
-    function use() {
-      var item = update(true);
+    function onTap(event) {
+      if (disposed || event.defaultPrevented || blocked()) return;
+      var state = room.cameraState || room.state;
+      if (!state || !state.loaded) return;
+      ensureTargets(state);
+      var item = tappedTarget(event.detail, targets, visibility);
+      if (item && openItem(item)) event.preventDefault();
+    }
+    function use() { return openItem(update(true)); }
+    function openItem(item) {
       if (!item) return false;
       var token = ++revision; opened = item; returnFocus = document.activeElement;
-      if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
       try { if (options.onUse) options.onUse(item); } catch (_) { /* Inspection remains usable if a prop animation is unavailable. */ }
       title.textContent = item.title;
-      eyebrow.textContent = item.kind === 'shoe' ? 'Collection · Column ' + item.case.column + ' / Row ' + item.case.row :
-        item.kind === 'keychain' ? 'Pegboard · Row ' + item.row + ' / Figure ' + item.figure : item.kind === 'monitor' ? 'At the workstation' : 'On the shelf';
-      body.replaceChildren(); dialog.showModal();
+      eyebrow.textContent = item.kind === 'shoe' ? 'Sneaker wall' :
+        item.kind === 'keychain' ? 'Row ' + item.row + ' · Figure ' + item.figure :
+        item.kind === 'monitor' ? 'Portfolio' : 'Collectibles';
+      body.replaceChildren(); dialog.showModal(); dialog.scrollTop = 0;
       if (item.kind === 'monitor') monitor(token);
-      else {
-        body.append(node('p', item.kind === 'shoe'
-          ? 'A pair from Isaac’s clear-box sneaker collection.'
-          : item.description));
-        body.append(node('p', 'Close this card and move around the object to see it in the 3D room.'));
-      }
+      else if (item.case) body.append(caseLocation(item.case));
+      else body.append(node('p', item.description));
       window.dispatchEvent(new CustomEvent('room:object-use', { detail: { type: item.kind, kind: item.kind, id: item.id, target: item } }));
       update(); close.focus({ preventScroll: true }); return true;
     }
@@ -287,6 +340,7 @@
     cue.addEventListener('click', use);
     function onVisibility() { update(); }
     document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('room:tap', onTap);
     window.addEventListener('room:error', onVisibility);
     window.addEventListener('desk:state', onDeskState);
     window.addEventListener('room:ready', update);
@@ -295,11 +349,12 @@
       dispose: function () {
         if (disposed) return; disposed = true; clearInterval(timer); revision++;
         if (dialog.open) dialog.close(); cue.remove(); dialog.remove(); host.classList.remove('object-aimed');
+        window.removeEventListener('room:tap', onTap);
         document.removeEventListener('visibilitychange', onVisibility); window.removeEventListener('room:error', onVisibility);
         window.removeEventListener('desk:state', onDeskState); window.removeEventListener('room:ready', update);
       } };
   }
-  var api = { init: init, selectTarget: selectTarget, rayBox: rayBox, buildTargets: buildTargets };
+  var api = { init: init, selectTarget: selectTarget, tappedTarget: tappedTarget, rayBox: rayBox, buildTargets: buildTargets };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.RoomObjectPlay = api;
   if (typeof document !== 'undefined' && typeof window !== 'undefined') {

@@ -14,9 +14,23 @@
     // Modelled travel; preserves the approved 0.998 m startup position and
     // clearance between the monitor and the fixed pegboard.
     desk: { min: .748, max: .998 },
-    initialCamera: 'human',
     // Just inside the open door. Leave clearance for the approach to the desk.
-    spawn: { x: 3.324, z: -.904, yaw: -.483, portraitYaw: -.325 },
+    spawn: { x: 3.324, z: -.904, yaw: -.483, portraitYaw: -.325, pitch: -.152 },
+    // Feet stay on the floor. Frame the objects at their actual world heights.
+    stops: {
+      desk:     { x: 2.76, z: -2.12, aim: [3, 1.38, -3.95] },
+      bed:      { x: 1.84, z: -1.21, aim: [.99, 1.07, -3.15] },
+      sneakers: { x: 2.06, z: -2.82, aim: [1.43, 1.31, -.76] },
+      printer:  { x: 1.49, z: -1.64, aim: [.27, 1.11, -1.68] },
+      closet:   { x: 1.95, z: -1.79, aim: [3.99, 1.24, -2.18] },
+    },
+    // Intermediate points for detours around the bed, chair and both doorways.
+    aisles: [
+      [.56, -1.08], [.56, -1.37], [.60, -1.56], [1.23, -1.64], [1.98, -1.78], [2.23, -2.36], [2.32, -3.18],
+      [3.22, -1.53], [3.63, -1.63], [3.57, -2.47], [3.65, -3.33],
+      [3.90, -3.34], [3.96, -3.349], [4.26, -3.81], [5.26, -3.92],
+      [5.86, -3.92], [6.24, -3.92], [6.21, -4.40]
+    ],
     // The open door now occupies the old east-side route point. Include clear
     // aisle positions so either cat can start while its peer is already roaming.
     catRoutes: {
@@ -42,7 +56,7 @@
       { name: 'Printer cabinet', minX: .06, maxX: .46, minZ: -2, maxZ: -1.59, minY: 0, maxY: 1.41 },
       { name: 'Fan', minX: .68, maxX: .95, minZ: -1.28, maxZ: -1.005, minY: 0, maxY: .93 },
       { name: 'PS5', minX: .116, maxX: .304, minZ: -1.164, maxZ: -.896, minY: 0, maxY: .4 },
-      // Cats use a conservative AABB; the player uses the oriented leaf above.
+      // Cats use a conservative AABB; the camera uses the oriented leaf above.
       { name: 'Open entrance door', minX: 3.55, maxX: 4, minZ: -1.42, maxZ: -.49, minY: 0, maxY: 2.13 },
       { name: 'Closet', minX: 3.96, maxX: 4.6, minZ: -3.22, maxZ: -.8, minY: 0, maxY: 2.25 },
       { name: 'Vanity', minX: 6.45, maxX: 7.04, minZ: -4.68, maxZ: -3.78, minY: 0, maxY: .89 },
@@ -55,7 +69,7 @@
     ],
     hotspots: [
       { id: 'work', x: 3.02, y: 1, z: -3.55, radius: 1.6 },
-      { id: 'shoes', x: 1.5, y: 1, z: -.85, radius: 1.5 },
+      { id: 'shoes', x: 1.5, y: 1, z: -.85, radius: 2.2 },
       { id: 'hobbies', x: .3, y: 1.3, z: -1.7, radius: 1.4 },
       { id: 'projects', x: 3.65, y: 1.2, z: -3.65, radius: 1.4 },
       { id: 'bathroom', x: 6.1, y: .6, z: -3.8, radius: 1.5 }

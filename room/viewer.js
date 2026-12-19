@@ -23,7 +23,7 @@
     console.error('Room:', error);
   }
   if (!gl) { fail(new Error('This browser does not support WebGL 2.')); return; }
-  if (!runtimeMath) { fail(new Error('The room renderer helpers are unavailable.')); return; }
+  if (!runtimeMath || !window.RoomWalk) { fail(new Error('The room renderer helpers are unavailable.')); return; }
 
   const identity = () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   function multiply(a, b) {
@@ -61,9 +61,7 @@
       m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]];
   }
   function viewExtent(aspect) {
-    // Keep the same diagonal framing when rotating a phone. Limit vertical
-    // perspective at either extreme, and leave the overhead map unchanged.
-    if (mode === 'overview') return Math.max(.63, .64 / aspect);
+    // Keep the same diagonal framing when rotating a phone.
     return Math.max(.57, Math.min(1.12, 1.27 / Math.hypot(1, aspect)));
   }
   function projection(aspect) {
@@ -79,18 +77,10 @@
     return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x), -dot(y), -dot(z), 1]);
   }
 
-  const spawn = { x: 3.74, z: -0.7, yaw: -0.435, ...(config.spawn || {}) };
-  const initialMode = config.initialCamera === 'human' ? 'human' : 'toy';
-  const startingPitch = { toy: .26, human: -.152 };
-  function entranceView(height) {
-    const portrait = canvas.clientWidth < canvas.clientHeight;
-    const yaw = portrait && Number.isFinite(spawn.portraitYaw) ? spawn.portraitYaw : spawn.yaw;
-    return { x: spawn.x, y: height === 'human' ? 1.55 : .3, z: spawn.z, yaw, pitch: startingPitch[height] };
-  }
-  const camera = entranceView(initialMode);
-  let mode = initialMode, loaded = false, meshes = [], triangleCount = 0, nearId = null;
-  const player = { feetY: 0, velocityY: 0, grounded: true, support: 'floor', jumps: 0, landings: 0,
-    distance: 0, lastFootstep: 0 };
+  const walk = window.RoomWalk.create(config, id => emit('room:destination', { id }), id => emit('room:travel', { id }));
+  const camera = walk.camera;
+  const portrait = () => window.matchMedia('(orientation: portrait)').matches;
+  let loaded = false, meshes = [], triangleCount = 0, nearId = null;
   let dirty = true, frameId = 0, lastTime = 0, nextFrameTime = 0, destroyed = false;
   let renderedFrames = 0, skippedFrames = 0;
   let mainDrawCalls = 0, mirrorDrawCalls = 0;
@@ -133,7 +123,6 @@
     route: config.catRoutes && config.catRoutes.charlie }] : [];
   let catPlay = null, ballMesh = null;
   const MAX_LIGHTS = 8, SHADOW_NEAR = 0.06, SHADOW_FAR = 16;
-  const keys = new Set(), touchMoves = new Map();
   const bounds = config.bounds || [{ minX: 0.08, maxX: 3.94, minZ: -4.12, maxZ: -0.08 }];
   const obstacles = config.obstacles || [], hotspots = config.hotspots || [];
   for (const cat of cats) cat.controller = window.createCatController({ id: cat.id, name: cat.name, route: cat.route,
@@ -929,12 +918,20 @@
       model[13] -= .02;
     }
   }
-  async function importModel(url, anatomy = false) {
+  // Count completed work, including decoding/upload and a real first frame.
+  // The cats load separately and never gate entry.
+  let progress = 0;
+  function completed(weight) {
+    progress += weight;
+    emit('room:progress', { value: Math.min(1, progress / 100) });
+  }
+  async function importModel(url, anatomy = false, weight = 0) {
     const imported = [], importedLights = [], samples = [];
     let triangles = 0;
     const response = await fetch(url, { cache: 'no-cache' });
     if (!response.ok) throw new Error('Room model returned HTTP ' + response.status + '.');
     const { json, binary } = parseGLB(await response.arrayBuffer());
+    if (weight) completed(weight * .75);
     const materialDefinitions = json.materials || [];
     const textures = new Map();
     const mapInfos = m => [m.pbrMetallicRoughness && m.pbrMetallicRoughness.baseColorTexture, m.normalTexture,
@@ -967,7 +964,7 @@
     });
     const fallback = { base: [0.7, 0.7, 0.7, 1], emissive: [0, 0, 0], cutoff: -1, maps: [], mapMask: 0, roughness: 0.8, metallic: 0,
       normalScale: 1, occlusionStrength: 1, uvSets: new Int32Array(5), transforms: new Float32Array(Array(5).fill([1,0,0,0,1,0,0,0,1]).flat()) };
-    function addPrimitive(primitive, model, ceiling, name) {
+    function addPrimitive(primitive, model, name) {
       if (primitive.mode !== undefined && primitive.mode !== 4) throw new Error('The layout exporter must use triangle meshes.');
       const attrs = primitive.attributes, material = materials[primitive.material] || fallback;
       const position = accessor(json, binary, attrs.POSITION);
@@ -1029,22 +1026,20 @@
       }
       const fillMode = studioSurfaces.get(name) || (/wall|return|soffit|lintel/i.test(name) ? 27 : 0);
       imported.push({ name, fillMode, bounds: worldBounds, originalBounds: { min: worldBounds.min.slice(), max: worldBounds.max.slice() },
-        originalModel: new Float32Array(model), vao, material, model, normal: normalMatrix(model), indexType, count, ceiling, hasTangent: attrs.TANGENT !== undefined, center: transformPoint(model, center),
+        originalModel: new Float32Array(model), vao, material, model, normal: normalMatrix(model), indexType, count, hasTangent: attrs.TANGENT !== undefined, center: transformPoint(model, center),
         cullRadius: Math.hypot(worldBounds.max[0] - worldBounds.min[0], worldBounds.max[1] - worldBounds.min[1],
           worldBounds.max[2] - worldBounds.min[2]) * .5,
         mirrored: model[0] * (model[5] * model[10] - model[6] * model[9]) - model[4] * (model[1] * model[10] - model[2] * model[9]) + model[8] * (model[1] * model[6] - model[2] * model[5]) < 0 });
       triangles += Math.floor(count / 3);
       if (anatomy) for (let i = 0; i < position.data.length; i += 3) samples.push(transformPoint(model, position.data.subarray(i, i + 3)));
     }
-    const visit = (index, parent, parentCeiling = false) => {
+    const visit = (index, parent) => {
       const node = json.nodes[index], model = multiply(parent, nodeMatrix(node));
       if (url === config.modelUrl && config.workbenchUrl) {
         if (retiredProps.has(node.name)) return;
         placeFurnishing(node.name, model);
       }
-      // Overview is a cutaway; first-person modes retain the enclosing geometry.
-      const ceiling = parentCeiling || /ceiling|soffit/i.test(node.name || '') || /^(South wall|Bathroom South wall)$/.test(node.name || '');
-      if (node.mesh !== undefined) for (const primitive of json.meshes[node.mesh].primitives) addPrimitive(primitive, model, ceiling, node.name || '');
+      if (node.mesh !== undefined) for (const primitive of json.meshes[node.mesh].primitives) addPrimitive(primitive, model, node.name || '');
       const reference = node.extensions && node.extensions.KHR_lights_punctual;
       if (reference && json.extensions && json.extensions.KHR_lights_punctual) {
         const light = json.extensions.KHR_lights_punctual.lights[reference.light];
@@ -1054,12 +1049,13 @@
           intensity: light.intensity === undefined ? 1 : light.intensity, color: light.color || [1, 1, 1], range: light.range || 0,
           cones: [Math.cos(light.spot && light.spot.innerConeAngle || 0), Math.cos(light.spot && light.spot.outerConeAngle || Math.PI / 4)] });
       }
-      for (const child of node.children || []) visit(child, model, ceiling);
+      for (const child of node.children || []) visit(child, model);
     };
     const scene = json.scenes && json.scenes[json.scene || 0];
     if (!scene) throw new Error('The room GLB has no scene.');
     for (const root of scene.nodes || []) visit(root, identity());
     if (!imported.length) throw new Error('The GLB contains no visible meshes.');
+    if (weight) completed(weight * .25);
     return { meshes: imported, lights: importedLights, triangles, samples };
   }
   function makeBallMesh() {
@@ -1091,7 +1087,7 @@
         roughness: .62, metallic: 0, normalScale: 1, occlusionStrength: 1, unlit: false,
         blend: false, doubleSided: false, uvSets: new Int32Array(5),
         transforms: new Float32Array(Array(5).fill([1,0,0,0,1,0,0,0,1]).flat()) },
-      indexType: null, count: vertices.length / 3, hasTangent: false, mirrored: false, ceiling: false };
+      indexType: null, count: vertices.length / 3, hasTangent: false, mirrored: false };
   }
   let reflection;
   async function loadBakedLighting() {
@@ -1102,7 +1098,8 @@
     // Only the legacy 4K maps have half-size phone variants. Decode one
     // bitmap at a time to bound peak memory during the initial upload.
     const compact = compactViewport.matches;
-    for (const [group, definition] of Object.entries({ ...manifest.groups, reflection: manifest.reflection, interior: manifest.interior })) {
+    const atlases = Object.entries({ ...manifest.groups, reflection: manifest.reflection, interior: manifest.interior });
+    for (const [group, definition] of atlases) {
       // The WebP URLs are stable across re-bakes. Revalidate against the current GLBs.
       const image = await fetch(compact && definition.compactUrl || definition.url, { cache: 'no-cache' });
       if (!image.ok) throw new Error('Room light atlas could not load.');
@@ -1134,13 +1131,14 @@
         gl.generateMipmap(gl.TEXTURE_2D);
         reflection = { texture, range: definition.rgbmRange };
       } else bakedTextures.set(group, { texture, range: definition.rgbmRange });
+      completed(28 / atlases.length);
     }
   }
   async function loadModel() {
     const [model, workbench, cloth] = await Promise.all([
-      importModel(config.modelUrl || '/room/room-cat-furniture.glb'),
-      config.workbenchUrl ? importModel(config.workbenchUrl) : null,
-      config.textilesUrl ? importModel(config.textilesUrl) : null,
+      importModel(config.modelUrl || '/room/room-cat-furniture.glb', false, 38),
+      config.workbenchUrl ? importModel(config.workbenchUrl, false, 21) : null,
+      config.textilesUrl ? importModel(config.textilesUrl, false, 6) : null,
       loadBakedLighting(),
     ]);
     meshes = model.meshes; lights = model.lights; triangleCount = model.triangles;
@@ -1157,8 +1155,11 @@
     buildContactTexture(); buildShadowCube();
     gl.bindVertexArray(null);
     loaded = true;
-    if (status) { status.textContent = 'Room ready'; status.hidden = false; }
+    camera.yaw = portrait() ? config.spawn.portraitYaw : config.spawn.yaw;
+    render();
+    completed(7);
     emit('room:ready', { meshes: meshes.length, triangles: triangleCount });
+    emit('room:destination', { id: walk.destination });
     notifyDesk(true);
     updateProximity(true); invalidate();
     await Promise.all(cats.map(cat => loadCat(cat).catch(error => {
@@ -1257,14 +1258,9 @@
     monitor.pendingCanvas = null; monitor.uploads++; monitor.version++; monitor.loaded = true; sceneRevision++;
   }
   function deskClear(height) {
-    if (mode === 'toy' && player.grounded && player.support === 'desk')
-      // The rider moves with the top. Testing the proposed height against the
-      // *old* top collider would mistake the desk itself for a ceiling.
-      return height + .3 < 2.35 && canOccupy(camera.x, camera.z, player.feetY, 'desk');
-    return mode === 'overview' || !desk.topCollider || runtimeMath.deskClearance(desk.topCollider, height - desk.initial, camera);
+    return !desk.topCollider || runtimeMath.deskClearance(desk.topCollider, height - desk.initial, camera);
   }
   function applyDeskHeight(height) {
-    const previous = desk.height;
     desk.height = height;
     const offset = height - desk.initial;
     for (const mesh of desk.meshes) {
@@ -1275,11 +1271,6 @@
     for (const { box, minY, maxY } of desk.colliders) {
       box.minY = box.name === 'Desk top' ? minY + offset : minY;
       box.maxY = maxY + offset;
-    }
-    if (mode === 'toy' && player.grounded && player.support === 'desk') {
-      player.feetY += height - previous;
-      camera.y = player.feetY + .3;
-      emit('room:platform', { support: 'desk', height: player.feetY });
     }
     sceneRevision++; shadowDirty = true; dirty = true;
   }
@@ -1384,107 +1375,6 @@
     shadow = { texture, lightIndex, size, framebuffer }; shadowDirty = false; lastShadowUpdate = performance.now(); shadowBuilds++;
   }
 
-  function bedHeight(x, z) {
-    const grid = window.ROOM_CAT_BEHAVIORS && window.ROOM_CAT_BEHAVIORS.bedHeightGrid;
-    if (!grid) return .77;
-    const xs = grid.x_values, zs = grid.z_values;
-    const segment = (values, value) => {
-      let i = 0;
-      while (i < values.length - 2 && values[i + 1] < value) i++;
-      const t = Math.max(0, Math.min(1, (value - values[i]) / (values[i + 1] - values[i])));
-      return [i, t];
-    };
-    const [ix, tx] = segment(xs, x), [iz, tz] = segment(zs, z), rows = grid.height_rows;
-    const a = rows[iz][ix] * (1 - tx) + rows[iz][ix + 1] * tx;
-    const b = rows[iz + 1][ix] * (1 - tx) + rows[iz + 1][ix + 1] * tx;
-    return a * (1 - tz) + b * tz;
-  }
-  function supportAt(x, z, desired = Infinity) {
-    const surfaces = [{ id: 'floor', height: 0 }];
-    if (mode === 'toy') {
-      // Match the horizontal collision extents. A smaller landing footprint
-      // lets the toy cross a visible top and then fall through its outer rim.
-      if (x >= .05 && x <= 1.74 && z >= -4.10 && z <= -2.04)
-        surfaces.push({ id: 'bed', height: bedHeight(x, z) });
-      if (x >= 2.58 && x <= 3.35 && z >= -3.45 && z <= -2.69)
-        surfaces.push({ id: 'chair', height: .56 });
-      if (desk.loaded && x >= 2.111 && x <= 3.889 && z >= -4.13 && z <= -3.45)
-        surfaces.push({ id: 'desk', height: desk.height + .008 });
-    }
-    return surfaces.filter(surface => surface.height <= desired + .025)
-      .sort((a, b) => b.height - a.height)[0] || { id: 'floor', height: 0 };
-  }
-  function canOccupy(x, z, feetY, support = null) {
-    const eyeHeight = mode === 'toy' ? .3 : mode === 'human' ? 1.55 : .3;
-    const height = feetY + eyeHeight;
-    const radius = 0.10;
-    // The union lets the bedroom and corridor share a threshold without an
-    // invisible seam. Perimeter samples keep the player's body inside it.
-    for (let i = 0; i < 16; i++) {
-      const px = x + Math.cos(i * Math.PI / 8) * radius, pz = z + Math.sin(i * Math.PI / 8) * radius;
-      if (!bounds.some(b => px >= b.minX && px <= b.maxX && pz >= b.minZ && pz <= b.maxZ)) return false;
-    }
-    if (config.entranceDoor && feetY < 2.13) {
-      const door = config.entranceDoor, d = door.direction, dx = x - door.hinge[0], dy = -z - door.hinge[1];
-      const u = dx * d[0] + dy * d[1], v = dx * -d[1] + dy * d[0];
-      if (u > -radius && u < door.width + radius && Math.abs(v) < .019 + radius) return false;
-      if (height > .50 && u > -.03 - radius && u < door.width + .03 + radius && v > -.38 - radius && v < .01 + radius) return false;
-    }
-    for (const b of obstacles) {
-      if (config.entranceDoor && b.name === 'Open entrance door') continue;
-      if ((b.minY === undefined ? 0 : b.minY) >= height + 0.10 || (b.maxY === undefined ? 3 : b.maxY) <= feetY + 0.04) continue;
-      // Clear each furniture edge as soon as the toy's feet reach its top.
-      // Waiting for the center to enter the smaller landing area creates an
-      // invisible rim around the bed, chair, and desk.
-      if (mode === 'toy' &&
-          ((b.name === 'Bed' && feetY >= bedHeight(x, z) - .018) ||
-           (b.name === 'Chair' && feetY >= .56 - .018) ||
-           (b.name === 'Desk top' && feetY >= desk.height + .008 - .018))) continue;
-      const nearestX = Math.max(b.minX, Math.min(x, b.maxX)), nearestZ = Math.max(b.minZ, Math.min(z, b.maxZ));
-      if (Math.hypot(x - nearestX, z - nearestZ) < radius) return false;
-    }
-    return true;
-  }
-  function canStand(x, z, height = camera.y) {
-    return canOccupy(x, z, Math.max(0, height - (mode === 'human' ? 1.55 : .3)));
-  }
-  function move(dx, dz) {
-    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.035));
-    for (let i = 0; i < steps; i++) {
-      if (canOccupy(camera.x + dx / steps, camera.z, player.feetY)) camera.x += dx / steps;
-      if (canOccupy(camera.x, camera.z + dz / steps, player.feetY)) camera.z += dz / steps;
-    }
-  }
-  function jumpPlayer() {
-    if (mode !== 'toy' || !loaded || inputBlocked() || !player.grounded) return false;
-    player.grounded = false; player.support = null; player.velocityY = 4.5; player.jumps++;
-    emit('room:jump', { x: camera.x, z: camera.z, feetY: player.feetY }); invalidate(); return true;
-  }
-  function stepPlayer(dt) {
-    if (mode !== 'toy' || dt <= 0) return;
-    const previousHeight = camera.y;
-    if (player.grounded) {
-      const under = supportAt(camera.x, camera.z, player.feetY + .05);
-      if (under.id === player.support && Math.abs(under.height - player.feetY) < .08) player.feetY = under.height;
-      else if (under.height < player.feetY - .08) {
-        player.grounded = false; player.support = null; player.velocityY = 0;
-      }
-    }
-    if (!player.grounded) {
-      const previous = player.feetY;
-      const next = Math.min(2.32, Math.max(0, previous + player.velocityY * dt - 5.2 * dt * dt));
-      player.velocityY = next >= 2.32 ? Math.min(0, player.velocityY) : player.velocityY - 10.4 * dt;
-      const below = supportAt(camera.x, camera.z, previous + .02);
-      if (player.velocityY <= 0 && next <= below.height + .006 && previous >= below.height - .015 &&
-          canOccupy(camera.x, camera.z, below.height, below.id)) {
-        player.feetY = below.height; player.velocityY = 0; player.grounded = true;
-        player.support = below.id; player.landings++;
-        emit('room:land', { support: below.id, x: camera.x, z: camera.z, feetY: player.feetY });
-      } else player.feetY = next;
-    }
-    camera.y = player.feetY + .3;
-    if (camera.y !== previousHeight) dirty = true;
-  }
   function rayBox(origin, target, min, max) {
     const vector = target.map((value, i) => value - origin[i]);
     let entry = 0, exit = 1;
@@ -1523,11 +1413,8 @@
     return { visible: true, distance };
   }
   function photoAim(point) {
-    if (!loaded || mode === 'overview' || !Array.isArray(point) || point.length !== 3) return false;
-    const dx = point[0] - camera.x, dy = point[1] - camera.y, dz = point[2] - camera.z;
-    if (Math.hypot(dx, dz) < .05) return false;
-    camera.yaw = Math.atan2(dx, -dz); camera.pitch = Math.max(-1.4, Math.min(1.4, Math.atan2(dy, Math.hypot(dx, dz))));
-    invalidate(); return true;
+    if (!loaded || !Array.isArray(point) || point.length !== 3 || !point.every(Number.isFinite) || !walk.aim(point)) return false;
+    updateProximity(); invalidate(); return true;
   }
   function photoVisible(target) {
     if (!target || !target.point) return { visible: false, reason: 'Choose a subject first.' };
@@ -1555,80 +1442,42 @@
     return result;
   }
   function updateProximity(force = false) {
-    const experience = document.getElementById('experience');
-    const near = desk.loaded && mode !== 'overview' && !!(experience && experience.classList.contains('entered'))
-      && Math.hypot(camera.x - 3, camera.z + 3.65) < 1.8;
+    // Two walls can be within reach of the same spot. Offer controls only
+    // for the wall in view and keep passing cats out of the edge of the UI.
+    const view = viewMatrix(), aspect = canvas.width / Math.max(1, canvas.height);
+    const extent = viewExtent(aspect);
+    function inView(x, y, z, fraction) {
+      const [u, v, depth] = transformPoint(view, [x, y, z]);
+      const limit = -depth * extent * fraction;
+      return Math.abs(u) < limit * aspect && Math.abs(v) < limit;
+    }
+    const near = desk.loaded && entrance?.classList.contains('entered')
+      && Math.hypot(camera.x - 3, camera.z + 3.65) < 1.8 && inView(3, 1.35, -3.65, .88);
     if (force || near !== deskNear) { deskNear = near; emit('desk:proximity', { near }); }
     let nearest = null, distance = Infinity;
-    if (mode !== 'overview') for (const spot of hotspots) {
+    for (const spot of hotspots) {
       const d = Math.hypot(camera.x - spot.x, camera.z - spot.z);
-      if (d <= (spot.radius || 1.1) && d < distance) { nearest = spot.id; distance = d; }
+      if (d <= (spot.radius || 1.1) && d < distance && inView(spot.x, spot.y, spot.z, .8)) { nearest = spot.id; distance = d; }
     }
-    if (mode !== 'overview') for (const cat of cats) {
+    for (const cat of cats) {
       const p = cat.controller.obstacle;
       if (!p.loaded) continue;
       const d = Math.hypot(camera.x - p.x, camera.z - p.z);
-      if (d < 1.05 && d < distance) { nearest = cat.id; distance = d; }
+      if (d < 1.05 && d < distance && inView(p.x, p.y + p.height * .5, p.z, .44)) { nearest = cat.id; distance = d; }
     }
     if (force || nearest !== nearId) { nearId = nearest; emit('room:proximity', { id: nearId }); }
   }
-  function syncCameraButtons() {
-    if (jumpButton) jumpButton.hidden = mode !== 'toy';
-    const hopHint = document.getElementById('hop-hint');
-    if (hopHint) hopHint.hidden = mode !== 'toy';
-    document.querySelectorAll('[data-camera]').forEach(button => {
-      button.setAttribute('aria-pressed', String(button.dataset.camera === mode));
-    });
+  function goTo(id) {
+    if (!loaded || destroyed || !walk.goTo(id, portrait(), motionPreference.matches)) return false;
+    dragging = null;
+    updateProximity(); invalidate();
+    return true;
   }
-  function reset() {
-    mode = initialMode; Object.assign(camera, entranceView(mode));
-    Object.assign(player, { feetY: 0, velocityY: 0, grounded: true, support: 'floor', distance: 0, lastFootstep: 0 });
-    keys.clear(); touchMoves.clear(); syncCameraButtons(); updateProximity(); invalidate();
-  }
-  function setCamera(next) {
-    if (!['toy', 'human', 'overview'].includes(next)) return;
-    const wasOverview = mode === 'overview', wasElevated = player.feetY > .05; mode = next;
-    keys.clear(); touchMoves.clear();
-    Object.assign(player, { feetY: 0, velocityY: 0, grounded: true, support: 'floor' });
-    if (next === 'overview') Object.assign(camera, { x: 3.5, y: 6.75, z: 1.61, yaw: 0, pitch: -0.971 });
-    else {
-      camera.y = next === 'toy' ? 0.3 : 1.55;
-      if (wasOverview || wasElevated || !canStand(camera.x, camera.z)) {
-        Object.assign(camera, entranceView(next));
-      } else if (camera.pitch === startingPitch.toy || camera.pitch === startingPitch.human) {
-        camera.pitch = startingPitch[next];
-      }
-    }
-    syncCameraButtons(); updateProximity(); invalidate();
-  }
-  function inputBlocked(forMovement = false) {
-    const active = document.activeElement;
-    const refs = document.getElementById('references'), experience = document.getElementById('experience');
-    const panelOpen = document.querySelector('#ambience:not([hidden]), #photo-quest:not([hidden]), #cat-play-panel:not([hidden])');
-    const typing = active && active.closest('input, textarea, select, [contenteditable="true"]');
-    const focusedControl = active && active.closest('button, a');
-    return !!((experience && (!experience.classList.contains('entered') || experience.classList.contains('menu-open'))) || (refs && !refs.hidden)
-      || document.querySelector('dialog[open]') || panelOpen || typing || (!forMovement && focusedControl));
-  }
-  function movement(dt, stepDirection) {
-    if (mode === 'overview' || inputBlocked(true)) return;
-    const held = stepDirection ? new Set([stepDirection]) : new Set([...keys, ...touchMoves.values()]);
-    let forward = Number(held.has('w') || held.has('arrowup') || held.has('forward')) - Number(held.has('s') || held.has('arrowdown') || held.has('back'));
-    let right = Number(held.has('d') || held.has('arrowright') || held.has('right')) - Number(held.has('a') || held.has('arrowleft') || held.has('left'));
-    const length = Math.hypot(forward, right);
-    if (!length) return;
-    const distance = dt * (mode === 'toy' ? 1.05 : 1.5) / length;
-    forward *= distance; right *= distance;
-    const beforeX = camera.x, beforeZ = camera.z;
-    move(Math.sin(camera.yaw) * forward + Math.cos(camera.yaw) * right,
-      -Math.cos(camera.yaw) * forward + Math.sin(camera.yaw) * right);
-    const travelled = Math.hypot(camera.x - beforeX, camera.z - beforeZ);
-    player.distance += travelled;
-    if (player.grounded && travelled > 0 && player.distance - player.lastFootstep > .24) {
-      player.lastFootstep = player.distance;
-      emit('room:footstep', { support: player.support, x: camera.x, z: camera.z });
-    }
-    dirty = true; updateProximity();
+  function reset() { return goTo('entrance'); }
+  function inputBlocked() {
+    return !loaded || destroyed || sceneSuspended() || canvas.inert ||
+      (entrance && (!entrance.classList.contains('entered') || entrance.matches('.menu-open, .places-open, .help-open'))) ||
+      !!document.querySelector('#ambience:not([hidden]), #desk-controls:not([hidden]), #cat-play-panel:not([hidden])');
   }
   let pendingMirror = false;
   function catPoseChanged(cat) {
@@ -1700,7 +1549,7 @@
     const distance = mesh => mesh.cat ? Math.hypot(mesh.cat.pose.x - eye[0], mesh.cat.pose.z - eye[2])
       : Math.hypot(mesh.center[0] - eye[0], mesh.center[1] - eye[1], mesh.center[2] - eye[2]);
     const frustum = runtimeMath.frustumPlanes(viewProjection);
-    const visible = meshes.filter(mesh => !(mode === 'overview' && mesh.ceiling) && !(capture && mesh.mirror)
+    const visible = meshes.filter(mesh => !(capture && mesh.mirror)
       && runtimeMath.sphereVisible(mesh.bounds, frustum, mesh.cullRadius)).concat(catMeshes);
     if (ballMesh && catPlay && catPlay.state.ball && catPlay.state.ball.visible) {
       const ball = catPlay.state.ball;
@@ -1770,7 +1619,7 @@
       // The approved east wall only opens onto the bathroom corridor at
       // z=-4.2..-3.25. Test that aperture instead of capturing through the closet.
       const throughDoorway = mirror.id !== 'bathroom' || runtimeMath.portalVisibleX(eye, mirror.corners, 4, -4.2, -3.25);
-      mirror.visible = throughDoorway && mode !== 'overview' && Math.hypot(...eye.map((v, i) => v - mirror.point[i])) < 12
+      mirror.visible = throughDoorway && Math.hypot(...eye.map((v, i) => v - mirror.point[i])) < 12
         && runtimeMath.visible(mirror.corners, mainVP, mirror.plane, eye);
       mirror.reason = sceneSuspended() ? 'suspended' : mirror.visible ? 'visible' : !throughDoorway ? 'occluded by bedroom wall' : 'outside visible front face';
       if (!mirror.visible || (sceneSuspended() && !capture)) continue;
@@ -1795,23 +1644,15 @@
       mirror.lastCaptureCamera = eye.slice(); mirror.reflectedEye = reflectedEye; mirror.sceneRevision = sceneRevision;
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, width, height);
-    const useLens = lens && mode !== 'overview' && lens.begin(width, height);
+    const useLens = lens && lens.begin(width, height);
     gl.depthMask(true); gl.clearColor(0.075, 0.081, 0.09, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    // Cut the overview at the threshold. The short hall has its own ceiling
-    // that would otherwise cover the entrance and half the sneaker wall.
-    const section = mode === 'overview' ? [0, 0, -1, -plan.entrance.wall + .008] : null;
-    drawPass(mainVP, eye, catData, false, section);
+    drawPass(mainVP, eye, catData);
     if (useLens) lens.finish(perspective);
     renderedFrames++;
   }
   function frame(time) {
     frameId = 0;
     if (document.hidden || destroyed) { lastTime = 0; nextFrameTime = 0; return; }
-    // Prepare one frame for entry, then idle behind the still. The existing
-    // observer invalidates the scene as soon as the entrance class changes.
-    if (entrance && !entrance.classList.contains('entered') && renderedFrames) {
-      lastTime = 0; nextFrameTime = 0; return;
-    }
     // Follow the display clock while limiting work to 60 Hz on desktop and
     // 30 Hz on touch or narrow screens. Keep the fractional phase for 90/144 Hz
     // displays, but never run catch-up frames after a background/slow frame.
@@ -1823,7 +1664,11 @@
     if (nextFrameTime < time) nextFrameTime = time + interval;
     const dt = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 0;
     lastTime = time;
-    if (loaded) { movement(dt); stepDesk(dt); stepPlayer(dt); }
+    if (loaded) {
+      if (walk.active() && inputBlocked()) stopInput();
+      if (walk.step(dt, motionPreference.matches)) { dirty = true; updateProximity(); }
+      stepDesk(dt);
+    }
     let catChanged = false;
     for (const cat of cats) {
       if (cat.controller.step(dt) && catPoseChanged(cat)) catChanged = true;
@@ -1831,87 +1676,86 @@
     if (catChanged) { dirty = true; sceneRevision++; updateProximity(); }
     if (catPlay && catPlay.step(dt)) { dirty = true; sceneRevision++; }
     if (dirty || pendingMirror) { render(); dirty = false; }
-    if (keys.size || touchMoves.size || !player.grounded || (catPlay && catPlay.active) || cats.some(cat => cat.controller.active) || (!sceneSuspended() && (desk.moving || pendingMirror))) frameId = requestAnimationFrame(frame);
+    if (walk.active() || (catPlay && catPlay.active) || cats.some(cat => cat.controller.active) || (!sceneSuspended() && (desk.moving || pendingMirror))) frameId = requestAnimationFrame(frame);
     else { lastTime = 0; nextFrameTime = 0; }
   }
   function invalidate() {
     dirty = true;
     if (!frameId && !document.hidden && !destroyed) frameId = requestAnimationFrame(frame);
   }
-  function look(dx, dy) {
-    if (inputBlocked()) return;
-    camera.yaw += dx * 0.003; camera.pitch = Math.max(-1.4, Math.min(1.4, camera.pitch - dy * 0.003));
-    invalidate();
+  function tap({ clientX, clientY }) {
+    const rect = canvas.getBoundingClientRect();
+    const focalLength = rect.height / (2 * viewExtent(rect.width / rect.height));
+    const direction = window.RoomWalk.ray(camera, clientX - rect.left - rect.width / 2,
+      clientY - rect.top - rect.height / 2, focalLength);
+    // A direct hit on an object has priority over the floor behind it.
+    const detail = { clientX, clientY, focalLength, direction, origin: [camera.x, camera.y, camera.z] };
+    if (!window.dispatchEvent(new CustomEvent('room:tap', { detail, cancelable: true }))) return;
+    if (walk.walkTo(direction, motionPreference.matches)) {
+      emit('room:walk-target', { clientX, clientY });
+      updateProximity(); invalidate();
+    }
   }
-  let dragging = null;
+  let dragging = null, pendingTap = null;
+  function stopInput() { walk.cancel(); dragging = pendingTap = null; }
   canvas.style.touchAction = 'none';
   if (!canvas.hasAttribute('tabindex')) canvas.tabIndex = 0;
   canvas.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || document.pointerLockElement === canvas) return;
-    canvas.focus({ preventScroll: true }); canvas.setPointerCapture(event.pointerId);
-    dragging = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    if (!event.isPrimary) { dragging = null; return; }
+    if (event.button !== 0 || inputBlocked()) return;
+    stopInput();
+    canvas.focus({ preventScroll: true });
+    canvas.setPointerCapture(event.pointerId);
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    const scale = Math.min(.006, Math.max(.0015, 2 * viewExtent(width / height) / height));
+    dragging = { id: event.pointerId, x: event.clientX, y: event.clientY, scale, moved: false };
   });
-  canvas.addEventListener('pointermove', event => {
-    if (!dragging || dragging.id !== event.pointerId || document.pointerLockElement === canvas) return;
-    look(event.clientX - dragging.x, event.clientY - dragging.y);
+  function drag(event) {
+    if (!dragging || dragging.id !== event.pointerId || inputBlocked()) return;
+    const dx = event.clientX - dragging.x, dy = event.clientY - dragging.y;
+    if (!dragging.moved && Math.hypot(dx, dy) < (event.pointerType === 'touch' ? 8 : 4)) return;
+    dragging.moved = true;
+    walk.drag(dx * dragging.scale, dy * dragging.scale);
     dragging.x = event.clientX; dragging.y = event.clientY;
+    invalidate();
+  }
+  canvas.addEventListener('pointermove', drag);
+  canvas.addEventListener('pointerup', event => {
+    if (!dragging || dragging.id !== event.pointerId) return;
+    drag(event);
+    pendingTap = dragging.moved ? null : { clientX: event.clientX, clientY: event.clientY };
+    dragging = null;
+  });
+  // Opening a dialog during pointerup would put its backdrop under the
+  // synthetic touch click, immediately dismissing the object just selected.
+  canvas.addEventListener('click', () => {
+    const point = pendingTap;
+    pendingTap = null;
+    if (point && !inputBlocked()) tap(point);
   });
   const endDrag = event => { if (dragging && dragging.id === event.pointerId) dragging = null; };
-  canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
   canvas.addEventListener('lostpointercapture', endDrag);
-  document.addEventListener('mousemove', event => { if (document.pointerLockElement === canvas) look(event.movementX, event.movementY); });
-  const moveKeys = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
+
+  const moveKeys = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'pageup', 'pagedown'];
   document.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || inputBlocked()) return;
+    if (document.activeElement?.closest('input, textarea, select, [contenteditable="true"]')) return;
     const key = event.key.toLowerCase();
-    if (key === 'escape' && document.pointerLockElement === canvas) document.exitPointerLock();
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (key === 'escape') stopInput();
     if (moveKeys.includes(key)) {
-      if (inputBlocked(true)) return;
-      event.preventDefault(); keys.add(key); invalidate(); return;
+      event.preventDefault(); walk.keyDown(key); invalidate(); return;
     }
-    if (inputBlocked()) return;
-    if ((key === ' ' || key === 'spacebar') && !event.repeat) { event.preventDefault(); jumpPlayer(); }
     if (key === 'e' && !event.repeat) {
       const handled = window.roomObjectPlay && window.roomObjectPlay.use && window.roomObjectPlay.use();
       if (handled || nearId) { event.preventDefault(); if (!handled) emit('room:interact', { id: nearId }); }
     }
   });
-  document.addEventListener('keyup', event => { keys.delete(event.key.toLowerCase()); });
-  document.querySelectorAll('[data-move]').forEach(button => {
-    button.style.touchAction = 'none';
-    button.addEventListener('click', event => {
-      // Keyboard and switch activation fires a click without a pointer sequence.
-      if (event.detail !== 0) return;
-      movement(0.16, button.dataset.move);
-      invalidate();
-    });
-    button.addEventListener('pointerdown', event => {
-      event.preventDefault(); canvas.focus({ preventScroll: true }); button.setPointerCapture(event.pointerId);
-      touchMoves.set(event.pointerId, button.dataset.move); invalidate();
-    });
-    const release = event => touchMoves.delete(event.pointerId);
-    button.addEventListener('pointerup', release); button.addEventListener('pointercancel', release);
-    button.addEventListener('lostpointercapture', release);
-  });
-  const jumpButton = document.getElementById('jump-button');
-  if (jumpButton) jumpButton.addEventListener('click', () => { canvas.focus({ preventScroll: true }); jumpPlayer(); });
-  document.querySelectorAll('[data-camera]').forEach(button => button.addEventListener('click', () => {
-    setCamera(button.dataset.camera); canvas.focus({ preventScroll: true });
-  }));
-  const resetButton = document.getElementById('reset-view');
-  if (resetButton) resetButton.addEventListener('click', () => { reset(); canvas.focus({ preventScroll: true }); });
-  const enterButton = document.getElementById('enter-room');
-  if (enterButton) enterButton.addEventListener('click', () => {
-    canvas.focus({ preventScroll: true });
-    updateProximity(true);
-    if (canvas.requestPointerLock && window.matchMedia('(pointer: fine)').matches) {
-      try { const request = canvas.requestPointerLock(); if (request && request.catch) request.catch(() => {}); } catch (_) { /* Drag-to-look remains available. */ }
-    }
-  });
-  window.addEventListener('blur', () => { keys.clear(); touchMoves.clear(); dragging = null; });
-  document.addEventListener('site-voice-open', () => { keys.clear(); touchMoves.clear(); dragging = null; });
+  document.addEventListener('keyup', event => walk.keyUp(event.key.toLowerCase()));
+  window.addEventListener('blur', stopInput);
+  document.addEventListener('site-voice-open', stopInput);
   document.addEventListener('visibilitychange', () => {
-    keys.clear(); touchMoves.clear(); dragging = null; lastTime = 0; nextFrameTime = 0;
+    stopInput(); lastTime = 0; nextFrameTime = 0;
     if (document.hidden) { cancelAnimationFrame(frameId); frameId = 0; }
     else invalidate();
   });
@@ -1921,8 +1765,8 @@
     if (element) runtimeObserver.observe(element, { attributes: true, attributeFilter: ['hidden', 'open', 'class'] });
   }
   window.addEventListener('resize', () => {
-    if (entrance && !entrance.classList.contains('entered')) camera.yaw = entranceView(mode).yaw;
-    invalidate();
+    if (walk.destination === 'entrance') camera.yaw = portrait() ? config.spawn.portraitYaw : config.spawn.yaw;
+    updateProximity(); invalidate();
   });
   if (window.ResizeObserver) new ResizeObserver(invalidate).observe(canvas);
   canvas.addEventListener('webglcontextlost', event => {
@@ -1932,19 +1776,19 @@
   // The visitor controls the camera; each cat owns its pause and motion preference.
   window.RoomPreview = {
     get state() { return { position: { x: camera.x, y: camera.y, z: camera.z }, yaw: camera.yaw, pitch: camera.pitch,
-      height: camera.y, mode, loaded, fidelity: config.lightingUrl ? 8 : 0, bakedAtlases: bakedTextures.size, meshes: meshes.length, triangles: triangleCount, lights: lights.length,
+      height: camera.y, mode: 'human', loaded, fidelity: config.lightingUrl ? 8 : 0, bakedAtlases: bakedTextures.size, meshes: meshes.length, triangles: triangleCount, lights: lights.length,
       shadowMapSize: shadow ? shadow.size : 0, shadowBuilds, mirrors: mirrorState(), desk: deskState(),
       lighting: { ...lighting },
       monitor: { loaded: monitor.loaded, uploads: monitor.uploads, source: monitor.source ? monitor.source.state : null },
-      player: { ...player }, catPlay: catPlay ? catPlay.state : null,
+      catPlay: catPlay ? catPlay.state : null,
       mimi: cats[0] ? cats[0].controller.state : null, charlie: cats[1] ? cats[1].controller.state : null,
       cats: cats.map(cat => ({ ...cat.controller.state, triangles: cat.triangles || 0 })),
       performance: { renderedFrames, skippedFrames, targetFps: compactViewport.matches ? 30 : 60,
         pixelRatio: Math.min(window.devicePixelRatio || 1, compactViewport.matches ? 1.25 : 1.5),
         mainDrawCalls, mirrorDrawCalls, lens: !!lens?.active } }; },
     get cameraState() { return { position: { x: camera.x, y: camera.y, z: camera.z }, yaw: camera.yaw,
-      pitch: camera.pitch, mode, loaded, deskHeight: desk.height }; },
-    reset, canStand, jump: jumpPlayer, visibility, photoVisible, photoAim, captureFrame,
+      pitch: camera.pitch, mode: 'human', destination: walk.destination, moving: walk.active(), loaded, deskHeight: desk.height }; },
+    reset, goTo, canStand: walk.canStand, visibility, photoVisible, photoAim, captureFrame,
     get sceneObjects() { return meshes.map(mesh => ({ name: mesh.name, min: mesh.bounds.min.slice(), max: mesh.bounds.max.slice() })); },
     get catPlay() { return catPlay; },
     desk: { setHeight: setDeskHeight, get state() { return deskState(); } },
@@ -1952,6 +1796,5 @@
     get mirrors() { return mirrorState(); },
     ...Object.fromEntries(cats.map(cat => [cat.id, { toggle() { cat.controller.toggle(); }, get state() { return cat.controller.state; } }])),
   };
-  reset();
   loadModel().catch(fail);
 })();

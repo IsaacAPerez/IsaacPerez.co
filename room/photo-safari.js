@@ -23,7 +23,6 @@
 
   function framingAccess(id, state) {
     if (!state || !state.loaded) return { ok: false, reason: 'The room is still loading.' };
-    if (state.mode === 'overview') return { ok: false, reason: 'Choose Toy height or Eye level first.' };
     // The framing aid points to Charlie's box even before he arrives there.
     const point = staticPoints[id] ? staticPoints[id].slice() : subjectPoint(id, state);
     if (!point) return { ok: false, reason: 'The subject is not in the room yet.' };
@@ -137,34 +136,35 @@
     const shots = Object.create(null);
     let moodChosen = false, open = false, graphicsAvailable = true, timer = 0, downloadableUrl = null;
 
-    const toggle = doc.createElement('button');
-    toggle.id = 'photo-quest-toggle'; toggle.className = 'round-button photo-quest-toggle';
-    toggle.textContent = 'Photo adventure'; toggle.setAttribute('aria-expanded', 'false');
-    toggle.setAttribute('aria-controls', 'photo-quest'); toggle.hidden = true;
-    (doc.getElementById('action-list') || main).appendChild(toggle);
-
-    const panel = doc.createElement('aside'); panel.id = 'photo-quest'; panel.className = 'photo-quest';
+    const toggle = doc.getElementById('photo-quest-toggle');
+    const panel = doc.createElement('aside');
+    panel.id = 'photo-quest';
+    panel.className = 'sheet';
     panel.setAttribute('aria-labelledby', 'photo-quest-title'); panel.hidden = true;
-    panel.innerHTML = '<div class="panel-heading"><div><p class="eyebrow">Optional little adventure</p><h2 id="photo-quest-title">Three room photos.</h2></div><button id="photo-quest-close" aria-label="Close photo adventure">×</button></div>'
-      + '<p class="photo-quest-intro">Find three moments in Isaac’s room. Each photo uses the live 3D view.</p>'
-      + '<p class="photo-progress" id="photo-progress">0 of 3 photos taken</p>'
-      + '<ol class="photo-missions">' + SUBJECTS.map(function (subject) {
-        return '<li data-photo-mission="' + subject.id + '"><div class="photo-mission-heading"><h3>' + subject.title + '</h3><span class="photo-check" aria-hidden="true"></span></div>'
-          + '<p class="photo-hint">' + subject.hint + '</p><p class="photo-readiness"></p>'
-          + '<div class="photo-mission-actions"><button type="button" data-photo-frame="' + subject.id + '">Frame subject</button><button type="button" data-photo-take="' + subject.id + '">Take photo</button></div>'
-          + '<img class="photo-thumb" alt="" hidden></li>';
-      }).join('') + '</ol>'
-      + '<p class="photo-feedback" id="photo-feedback" role="status" aria-live="polite"></p>'
-      + '<button class="photo-postcard-button" id="photo-postcard-button" type="button" disabled>Make my postcard</button>'
-      + '<a class="photo-download" id="photo-download" download="isaacs-room-postcard.jpg" hidden>Save postcard image</a>'
-      + '<p class="photo-footnote">You can explore freely and read <a href="/about/">more about Isaac</a> at any time.</p>';
+    panel.innerHTML = '<div class="panel-heading"><h2 id="photo-quest-title">Postcard</h2><span id="photo-progress"></span><button id="photo-quest-close" aria-label="Close postcard">×</button></div>'
+      + '<div class="segmented" role="group" aria-label="Photo subject">' + SUBJECTS.map(subject =>
+        '<button data-subject="' + subject.id + '">' + ({ charlie:'Charlie', sneakers:'Sneakers', desk:'Desk' })[subject.id] + '<span class="photo-check"></span></button>').join('') + '</div>'
+      + SUBJECTS.map(subject =>
+        '<section data-photo-mission="' + subject.id + '" hidden><p class="photo-readiness"></p>'
+        + '<div class="photo-mission-actions"><img class="photo-thumb" alt="" hidden><button data-photo-frame="' + subject.id + '">Frame</button><button data-photo-take="' + subject.id + '">Take photo</button></div></section>').join('')
+      + '<p class="photo-feedback" id="photo-feedback" role="status"></p>'
+      + '<button id="photo-postcard-button" type="button" disabled>Make postcard</button>'
+      + '<a id="photo-download" download="isaacs-room-postcard.jpg" hidden>Save postcard</a>';
     main.appendChild(panel);
+    const tabs = Array.from(panel.querySelectorAll('[data-subject]'));
+    function choose(id) {
+      tabs.forEach(tab => tab.setAttribute('aria-pressed', String(tab.dataset.subject === id)));
+      panel.querySelectorAll('section').forEach(item => { item.hidden = item.dataset.photoMission !== id; });
+      feedback.textContent = '';
+    }
+    tabs.forEach(tab => tab.addEventListener('click', () => choose(tab.dataset.subject)));
 
     const progress = panel.querySelector('#photo-progress');
     const feedback = panel.querySelector('#photo-feedback');
     const postcardButton = panel.querySelector('#photo-postcard-button');
     const downloadLink = panel.querySelector('#photo-download');
 
+    choose('sneakers');
     function roomState() { const room = getRoom(); return room && room.state; }
     function visible(target) { const room = getRoom(); return room && room.photoVisible && room.photoVisible(target); }
     function getAssessment(id) {
@@ -173,13 +173,14 @@
     }
     function refresh() {
       const count = SUBJECTS.filter(subject => shots[subject.id]).length;
-      progress.textContent = count + ' of 3 photos taken';
+      progress.textContent = count + ' / 3';
+      postcardButton.hidden = count !== SUBJECTS.length || !!downloadableUrl;
       postcardButton.disabled = count !== SUBJECTS.length;
       SUBJECTS.forEach(function (subject) {
         const item = panel.querySelector('[data-photo-mission="' + subject.id + '"]');
         const ready = getAssessment(subject.id);
-        item.querySelector('.photo-check').textContent = shots[subject.id] ? '✓' : '';
-        item.querySelector('.photo-readiness').textContent = shots[subject.id] ? 'Captured. You can retake it.' : ready.ok ? 'Ready to photograph.' : ready.reason;
+        panel.querySelector('[data-subject="' + subject.id + '"] .photo-check').textContent = shots[subject.id] ? '✓' : '';
+        item.querySelector('.photo-readiness').textContent = ready.ok ? 'Ready to photograph.' : ready.reason;
         item.querySelector('[data-photo-take]').textContent = shots[subject.id] ? 'Retake photo' : 'Take photo';
         item.querySelector('[data-photo-frame]').disabled = !graphicsAvailable || !framingAccess(subject.id, roomState()).ok;
       });
@@ -246,7 +247,7 @@
         if (downloadableUrl) root.URL.revokeObjectURL(downloadableUrl);
         downloadableUrl = root.URL.createObjectURL(blob);
         downloadLink.href = downloadableUrl; downloadLink.hidden = false;
-        feedback.textContent = 'Your postcard is ready. Choose Save postcard image.';
+        feedback.textContent = 'Your postcard is ready.';
         downloadLink.focus();
       } catch (error) { feedback.textContent = error.message || 'The postcard could not be saved. Try again.'; }
       refresh();
@@ -266,13 +267,13 @@
     });
     doc.addEventListener('click', function (event) {
       if (!open) return;
-      if (event.target.closest('#ambience-toggle, #cat-play-toggle, #film-toggle, #about-isaac, #inspect-object')) setOpen(false, false);
+      if (event.target.closest('#actions-toggle, #ambience-toggle, #cat-play-toggle, #film-toggle, #about-isaac, #inspect-object')) setOpen(false, false);
     }, true);
     root.addEventListener('room:interact', function () { if (open) setOpen(false, false); });
     root.addEventListener('room:ready', function () { graphicsAvailable = true; if (open) refresh(); });
-    root.addEventListener('room:error', function () { graphicsAvailable = false; if (open) refresh(); });
+    root.addEventListener('room:error', () => { graphicsAvailable = false; toggle.hidden = true; if (open) setOpen(false, false); });
     root.addEventListener('lighting:state', function () { moodChosen = true; if (open) refresh(); });
-    doc.getElementById('enter-room').addEventListener('click', function () { toggle.hidden = false; });
+    root.addEventListener('room:ready', () => { toggle.hidden = false; });
     if (main.classList.contains('entered')) toggle.hidden = false;
     root.addEventListener('beforeunload', function () { if (downloadableUrl) root.URL.revokeObjectURL(downloadableUrl); });
 

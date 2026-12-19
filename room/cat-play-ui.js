@@ -55,7 +55,6 @@
     const play = window.RoomPreview && window.RoomPreview.catPlay;
     if (play) status.textContent = explain('the cats', 'ball', play.rollBall());
   });
-  document.getElementById('enter-room').addEventListener('click', syncAvailability);
   window.addEventListener('room:ready', syncAvailability);
   syncAvailability();
   window.addEventListener('room:error', () => { toggle.disabled = true; setOpen(false, false); });
