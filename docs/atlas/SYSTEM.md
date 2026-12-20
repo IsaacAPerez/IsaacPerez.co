@@ -6,7 +6,7 @@ _Question status: **1 open · 8 resolved**._
 
 ## One paragraph
 
-IsaacPerez.co is Isaac's personal site: eleven public pages of hand-written static HTML with no package.json, bundler, application build or CI. The root homepage is a first-person, toy-eye-level room based on Isaac's photographs. Visitors explore the bedroom and bathroom, meet Mimi and Charlie, inspect work and sneaker details, control lights and music, and optionally make a three-photo postcard. The room title links to /about/; compact screens group optional activities under Explore while movement and camera controls occupy separate zones. The earlier Me → Experience → My company page remains at /about/ with the original portrait and personal contact; the room reads its content rather than forking the biography. Public scripts, GLBs and the short captured walkthrough live under /room/, while the source/prototype and original reference photos stay outside the deployment under docs/room-preview and in Isaac's Downloads. Pricing, ShootSort and four existing legal pages retain their URLs, alongside new Souvenir and Buckets support pages; /photo redirects to FIRSTUNIT Studios. A voice-only assistant adds bounded spoken turns on the room and about pages through one same-origin Vercel function; it reads public about facts, uses the built-in marin AI voice for the initial public release, and fails closed unless durable budget admission and public activation are configured. A push to main publishes through Vercel's git integration.
+IsaacPerez.co serves eleven hand-written static pages with no application build. The homepage opens automatically and silently at eye level in Isaac’s bedroom. Visitors can drag to look, tap the floor to walk, choose a view from the compass or tap objects for details. Glass controls keep the profile, room options and nearby actions within reach on narrow screens. Mimi and Charlie, the adjustable desk, lighting, optional music and a three-photo postcard are part of the live scene. The editorial page at /about/ supplies the profile and monitor content and works independently of WebGL. Eight utility pages retain their URLs. /photo redirects to FIRSTUNIT Studios. Public room assets live under /room/. Original photos and the editable scene stay outside deployment. An optional voice-only guide on both personal routes uses a same-origin Vercel function, public profile facts and the built-in marin voice. It requires explicit activation and durable budget admission. Vercel publishes pushes to main.
 
 ## Decisions locked
 
@@ -15,26 +15,26 @@ IsaacPerez.co is Isaac's personal site: eleven public pages of hand-written stat
 | Voice-only assistant | Approved November 11: bounded spoken turns on the room and about pages, with no text composer or transcript feed. A same-origin server function keeps credentials private, reads only public about content, and requires atomic budget admission. The November 12 release authorization selects the built-in marin AI voice. Custom voice enrollment stays disabled and separate; production still requires the durable store and explicit public activation configuration. | docs/voice-assistant-runtime.md |
 | Brand Studio ownership | The product owns existing design source, brand/studio.adapter.json pointers and a generated read-only catalog. The pinned platform checkout owns extraction, validation and the shared browser/native renderer; CodeByIP reads that same fingerprinted catalog instead of authoring a second design system. The source library is local-only: .vercelignore excludes brand/ and the launcher; the public static site gains no developer route. | brand/README.md |
 | Runtime | Vanilla HTML/CSS/JS, one IIFE per script. No framework, package.json, bundler, node_modules or application build. The repository tree is the site. | — |
-| Homepage | The room becomes /, with toy-eye-level first-person exploration. Preserve the prior Me → Experience → My company page at /about/ as the readable alternative and content source; retain its original portrait and contact footer. | User direction · 2026-09-22 |
-| Room overlays | Replace the IP badge with a room-title link to /about/. On compact screens, Explore opens the film, cats, music and lighting, and photo activities. Keep camera selection, movement arrows, and hop/inspect in distinct zones; present long controls and copy in scrollable panels, hiding the game HUD and blocking movement while a menu or panel is open. | User direction · 2026-09-23 |
+| Homepage | The September launch made the room the homepage and included toy-height exploration. The current camera stays at eye level. The earlier Me → Experience → My company page remains at /about/ as a readable alternative and the source of profile content, with its original portrait and contact footer. | User direction · 2026-09-22 |
+| Room overlays | In September the room title replaced the IP badge and linked to /about/. Compact screens used an Explore menu with separate camera, movement and hop controls. The current interface uses a portrait button for the profile, Room options for activities and a compass for navigation. The loading screen and How to explore link to /about/. | User direction · 2026-09-23 |
 | FIRSTUNIT | Company branding remains in /about/'s My company section and the corresponding room story; the company destination is https://firstunit.io. Personal identity, employer experience and contact remain independent of the company brand. | User direction · 2026-09-11 and 2026-09-22 |
 | Asset ownership | The root loads curated public room styles and scripts from /room/. css/personal.css and js/personal.js move with the former editorial page to /about/; /room/portfolio.js fetches that page on demand. docs/room-preview/ remains the excluded source and local reference prototype. | User direction · 2026-09-22 |
 | Hosting | Vercel git integration publishes main with no build step. vercel.json retains the response headers and permanent /photo redirects; production publication requires the approved preview. | — |
-| Theme and motion | Keep the editorial /about/ pre-paint theme script and localStorage theme preference. The room honors prefers-reduced-motion, gates sound behind visitor entry, and keeps cat movement optional under reduced motion. | — |
+| Theme and motion | Keep the editorial /about/ pre-paint theme script and localStorage theme preference. The room starts silently. Music requires Play. Reduced motion skips animated travel and reduces interface motion. Reduced transparency uses solid controls. | — |
 | Asset paths | The root room and nested /about/ use exact absolute paths for their shared /room/ and /css/ resources. Existing nested pages and 404.html keep absolute paths; all references must match filename case exactly. | — |
-| Existing URLs | The seven existing sitemap routes remain, and /about/ is added as the eighth. Pricing and ShootSort stay functional; /photo and /photo/ still return HTTP 308 to FIRSTUNIT Studios. Utility-page section links now target /about/# anchors; home links return to the room at /. | User direction · 2026-09-22 |
+| Existing URLs | In September /about/ became the eighth sitemap entry. Souvenir and Buckets support bring the total to ten, and the Rookie privacy page makes eleven. Pricing and ShootSort retain their URLs. /photo and /photo/ still return HTTP 308 to FIRSTUNIT Studios. Utility-page section links target /about/# anchors and home links return to the room at /. | User direction · 2026-09-22 |
 | Commits | Fleet hooks enforce Conventional Commits. Do not bypass them or push an unapproved landing-page change to main. | — |
 
 ## Cost model
 
 ## Reading order (the atlas chapters)
 
-1. **A playable room and a readable page** — The room is /; the earlier personal page survives at /about/. _(adds L, A, V)_
-2. **Public media and styles** — Curated GLBs and a short film ship; source photos stay private. _(adds C, I, E)_
+1. **An eye-level room and a readable profile** — The room opens at /. The personal page remains at /about/. _(adds L, A, V)_
+2. **Public media and styles** — Visitors see curated 3D models and a short film. Reference photos stay private. _(adds C, I, E)_
 3. **The room comes to life** — Navigate, inspect, play with cats, relight the scene and take photos. _(adds M, T, S)_
 4. **Retained photo URLs** — The old photo route redirects; pricing stays available without homepage promotion. _(adds P, R, O)_
 5. **The retained download page** — ShootSort remains reachable at its existing URL. _(adds D)_
-6. **The pages that remain permanent** — Four app-facing documents and the existing commit hooks stay in place. _(adds Q, H)_
+6. **The pages that remain permanent** — Six app-facing documents keep their permanent URLs. _(adds Q, H)_
 7. **The whole system** — The room, readable alternative, retained utilities and static deployment together.
 
 ## Structures
@@ -43,20 +43,20 @@ IsaacPerez.co is Isaac's personal site: eleven public pages of hand-written stat
 
 #### L · Room homepage
 
-**In one line.** A first-person visit to Isaac's room, with the preserved personal page one link away.
+**In one line.** A quiet, eye-level visit to Isaac’s room with a direct reading route at /about/.
 
-**What it does.** Explore the bedroom and connected bathroom at toy height. The approved layout uses a 70-inch desk and a queen mattress as scale anchors, with the corrected window cabinet, sneaker wall, desk-mounted monitor and accessible bathroom route. Mimi and Charlie roam, loaf and use their cat furniture. Visitors can inspect objects, read Isaac's existing Me, Experience and company content, raise the desk, adjust lights, play local lo-fi or house music, and make an optional three-shot postcard. The homepage title leads to /about/; compact screens group optional activities under Explore.
+**What it does.** The bedroom and connecting bathroom use a 70-inch desk and queen mattress as scale references. Drag to look around, tap the floor to walk or use the compass to visit Entrance, Desk, Bedside, Printer, Sneakers or Closet. Tap a shoe, collectible or monitor to look closer. Use the nearby desk control to raise or lower the workstation. Isaac’s portrait opens Me, Experience and My company. Room options contains Music & lights, Mimi & Charlie, Postcard, Room gallery, the film, the optional AI voice guide, help and Hide controls.
 
-**How it's built.** `index.html` owns the public root route and loads same-origin `/room/` scripts, styles and curated media. `/room/viewer.js` renders the static GLB through a small WebGL viewer and supports navigation, collision, reflections, lighting, cats and desk motion. `/room/interface.js` coordinates the Explore menu and story/mood panels with feature-specific cat and photo panels; opening a menu or panel hides the movement HUD and suspends movement. The `Isaac's room` title links to `/about/` for the accessible, readable editorial alternative. Content panels fetch `/about/` rather than duplicating its biography and work copy.
+**How it's built.** `index.html` serves the doorway cover and loading progress. `/room/interface.js` reveals the canvas automatically on `room:ready` and shows Reload on failure. Read about Isaac links to `/about/` during loading, on error and in How to explore. `/room/viewer.js` renders the scene and passes input to `/room/walk.js`. The same glass controls serve compact and wide screens. `/room/portfolio.js` reads the editorial page for the profile and desk monitor.
 
 **Steps in execution.**
 
-1. **Load** — Show the entry overlay while the room GLB and cat models load.
-2. **Enter** — Explore from toy height with keyboard/touch controls and optional pointer capture.
-3. **Choose** — On compact screens, use Explore for film, cat, music and lighting, or photo activities; camera modes and movement remain in separate zones.
-4. **Inspect** — Use nearby shoes, collectibles, the workstation and cats to open detail panels without controls underneath.
-5. **Play** — Call or pet cats, hop onto furniture, set music and lights, and move the standing desk.
-6. **Read or save** — Open /about/ for the full site, or complete the optional three-photo postcard.
+1. **Load** — Show the doorway, progress and a link to /about/.
+2. **Arrive** — Reveal the room at eye level without a start button or sound.
+3. **Move** — Drag to look, tap the floor to walk or choose a view from the compass.
+4. **Inspect** — Tap an object or use a nearby action. The portrait opens the profile.
+5. **Choose** — Open Room options for activities, help or an unobstructed view. Tap to bring hidden controls back.
+6. **Read or save** — Open /about/ or save a postcard made from three live views.
 
 **Questions.**
 
@@ -74,7 +74,7 @@ IsaacPerez.co is Isaac's personal site: eleven public pages of hand-written stat
 
 1. **Read** — Serve the original editorial content at /about/.
 2. **Reuse** — Room stories and monitor draw from its content.
-3. **Return** — The personal-name link leads back to the playable room at /.
+3. **Return** — The personal-name link leads back to the room at /.
 
 #### P · /photo/ redirect
 
@@ -135,9 +135,9 @@ IsaacPerez.co is Isaac's personal site: eleven public pages of hand-written stat
 
 **In one line.** The privacy, terms and support pages for Quarters, Souvenir and Buckets.
 
-**What it does.** Seven plain documents: six app-facing, plus `/rookie/privacy/`, which says what Isaac's private home voice assistant does with the Gmail and Calendar data its Google sign-in can read, and is the privacy link on that consent screen. Support email is `quarters@firstunit.io`, `souvenir@firstunit.io` or `buckets@firstunit.io` according to the product. Souvenir and Buckets have dedicated support pages. For Quarters: a privacy page (last updated May 4 2026) naming exactly what the app collects (Sign in with Apple identifier, chore-proof photos, chat messages, push tokens) and where it lives (Supabase Postgres and storage in AWS us-west-1), a terms page covering households, owners, bills and termination, and a support page. For Souvenir: a privacy page that accounts, field by field, for the one photograph per place that leaves the device when a book is pressed.
+**What it does.** Seven plain documents: six app-facing, plus `/rookie/privacy/`, which says what Isaac's private home voice assistant does with the Gmail and Calendar data its Google sign-in can read. Support email is `quarters@firstunit.io`, `souvenir@firstunit.io` or `buckets@firstunit.io` according to the product. Souvenir and Buckets have dedicated support pages. For Quarters: a privacy page (last updated May 4 2026) naming exactly what the app collects (Sign in with Apple identifier, chore-proof photos, chat messages, push tokens) and where it lives (Supabase Postgres and storage in AWS us-west-1), a terms page covering households, owners, bills and termination, and a support page. For Souvenir: a privacy page that accounts, field by field, for the one photograph per place that leaves the device when a book is pressed.
 
-**How it's built.** `roommate/{privacy,terms,support}/index.html`, `souvenir/{privacy,support}/index.html`, `buckets/support/index.html` and `rookie/privacy/index.html`. They are the only pages on `/css/legal.css` — the tokens, reset and base type of the fleet design system, without the 76% of it (buttons, cards, navs, heroes, device frames, utilities) these pages never render — a different token set (`--color-accent: #0071e3`, `--space-*`) from the rest of the site — plus the `.legal-*` layout itself, which moved into that file once it turned out all four pages carried the same 106 lines inline. Only Souvenir keeps a page-local `<style>` block, for the table, `<pre>`, `hr`, `code` and `h3` rules it alone needs. Absolute asset paths, canonical links to their exact URLs, no JS beyond the theme pre-paint IIFE. **The path is permanent**: the app renamed RoommateApp → Crib → Quarters and `/roommate/` stayed. Two of the six are renderings, not originals: `/souvenir/privacy/` comes from `~/Coding/Souvenir/docs/privacy.md`, and `/roommate/support/` deliberately summarises and links to `thequarters.app/support` (the URL App Store Connect actually declares) rather than forking that FAQ.
+**How it's built.** `roommate/{privacy,terms,support}/index.html`, `souvenir/{privacy,support}/index.html` and `buckets/support/index.html` and `rookie/privacy/index.html`. They are the only pages on `/css/legal.css` — the tokens, reset and base type of the fleet design system, without the 76% of it (buttons, cards, navs, heroes, device frames, utilities) these pages never render — a different token set (`--color-accent: #0071e3`, `--space-*`) from the rest of the site — plus the `.legal-*` layout itself, which moved into that file once it turned out all four pages carried the same 106 lines inline. Only Souvenir keeps a page-local `<style>` block, for the table, `<pre>`, `hr`, `code` and `h3` rules it alone needs. Absolute asset paths, canonical links to their exact URLs, no JS beyond the theme pre-paint IIFE. **The path is permanent**: the app renamed RoommateApp → Crib → Quarters and `/roommate/` stayed. Two of the six are renderings, not originals: `/souvenir/privacy/` comes from `~/Coding/Souvenir/docs/privacy.md`, and `/roommate/support/` deliberately summarises and links to `thequarters.app/support` (the URL App Store Connect actually declares) rather than forking that FAQ.
 
 **Steps in execution.**
 
@@ -175,41 +175,41 @@ IsaacPerez.co is Isaac's personal site: eleven public pages of hand-written stat
 
 **In one line.** Small, same-origin browser scripts make the static room explorable.
 
-**What it does.** A native WebGL viewer loads the room and cat GLBs. Separate scripts own cat routes, play interactions, desk movement, mirror and monitor surfaces, object details, original Web Audio music and toy sounds, and the optional photo adventure. The interface script owns the compact Explore menu and coordinates panel visibility so that movement does not continue behind an open overlay. The editorial page still has its own scroll behavior.
+**What it does.** The WebGL viewer loads the room, furnishings, bedding and cats behind the doorway cover. A single eye-level camera supports free walking and six named views. Separate scripts handle cat movement, the adjustable desk, mirrors, portfolio content, object details, local music and postcards. Menus and detail dialogs suspend navigation. Postcard framing keeps movement available.
 
-**How it's built.** The root loads `/room/viewer.js` with `renderer-math.js`, `room-config.js` and feature IIFEs under `/room/`. The v6 room loads four same-origin RGBM light atlases and float HDR vertex irradiance for refined cloth and shoes. Baked diffuse lighting remains stable during movement; PBR materials, cat contact, mirrors and the monitor stay live. RGBM decoding preserves straight RGB because alpha stores light magnitude. The viewer culls out-of-view meshes, limits its frame work to 60 Hz on desktop or 30 Hz on compact and touch screens, and redraws mirrors only when needed. `interface.js` manages the Explore menu and closes it as a panel opens; the viewer blocks movement while it is open. Cat, photo, ambience and object scripts coordinate with the panel state, and the object inspector suppresses its cue behind menus and panels. The inspector caches its scene targets and the cats use bounded route data. The approved enclosure stays fixed. `portfolio.js` fetches `/about/` on first story use. `/about/` loads `/js/personal.js` for its native reveals; pricing and ShootSort retain `/js/site.js`. No framework or third-party script is required.
+**How it's built.** The root loads `/room/viewer.js` with `renderer-math.js`, `room-config.js` and feature IIFEs under `/room/`. The desk kit in `workbench.glb` moves with the monitor. The same file holds the fixed chair and its translucent mesh, the shelf figures and 63 pairs of sneakers. The walnut wall, bedside lamp, printer and closet inserts stay fixed. The room uses four original light atlases, two Cycles atlases for the studio and doorway, HDR vertex light and a panoramic reflection from Blender. `interior.js` adds material relief and `lens.js` applies depth-based contact shadows and highlight diffusion after mirror capture. `cloth.glb` replaces the duvet, pillows and throw. Baked diffuse lighting remains stable during movement. PBR materials, cat contact, mirrors and the monitor stay live. RGBM decoding preserves straight RGB because alpha stores light magnitude. The viewer culls out-of-view meshes, limits its frame work to 60 Hz on desktop or 30 Hz on compact and touch screens, and redraws mirrors only when needed. `walk.js` keeps the camera at 1.55 m and plans paths around furniture. Reduced motion finishes travel immediately. `viewer.js` dispatches a cancelable `room:tap` with the camera ray. Object hits take priority over walking. `interface.js` manages Room options and the compass. Object cues stay hidden behind panels. The inspector caches its scene targets and the cats use bounded route data. Blender and the viewer share `plan.js` to place the entry beside the shoe cases. `portfolio.js` fetches `/about/` on first story use. `/about/` loads `/js/personal.js` for its native reveals. Pricing and ShootSort retain `/js/site.js`. No framework or third-party script is required.
 
 **Steps in execution.**
 
-1. **Load geometry** — Read the curated room GLB, four baked-light atlases and the separate cat GLBs.
-2. **Navigate** — Render first-person movement, toy hopping, collisions and reflections.
-3. **Open a panel** — Hide game controls, suspend movement, and keep longer copy or settings scrollable.
-4. **Interact** — Use nearby objects, the moving desk, cats, music and light controls.
-5. **Read content** — Fetch /about/ for the monitor and story panels.
-6. **Capture** — Use the live rendered scene for optional postcard photos.
+1. **Load geometry** — Load three room GLBs, six diffuse atlases, a material map, a reflection map and the cat GLBs.
+2. **Navigate** — Drag to look, tap the floor or choose a view. WASD and arrows move or turn. Page Up and Page Down tilt the view.
+3. **Inspect** — Tap an object or press E to inspect a nearby item.
+4. **Open a panel** — Pause movement for menus and dialogs. Allow framing while taking photos.
+5. **Read content** — Fetch /about/ for the monitor and profile.
+6. **Capture** — Use the live scene for postcard photos.
 
 #### T · Mood controls
 
 **In one line.** Visitor-controlled lighting and local music make the room feel lived in.
 
-**What it does.** Day, Warm and Night presets plus separate daylight, bedroom, bathroom and warmth sliders adjust the actual scene. The original lo-fi and house tracks are synthesized in the browser, with play/pause and volume controls; toy steps and interactions make local sounds. The editorial /about/ page separately retains its saved light/dark theme.
+**What it does.** Music & lights offers Day, Warm and Night presets. Adjust lights reveals sliders for daylight, bedroom lamps, bathroom lighting and lamp warmth. The room starts silently. Play starts local lo-fi or house music. Visitors can adjust volume, switch styles or pause. The editorial /about/ page retains its saved light or dark theme.
 
-**How it's built.** `/room/room-audio.js` uses Web Audio, without streamed tracks or remote requests; it reuses fixed-position panners and gain nodes and releases finished source handlers. `/room/interface.js` exposes music and light controls in a scrollable panel reached through Explore on compact screens; `/room/viewer.js` updates scene lights and mirror captures. Entry is a visitor gesture for audio startup. Hidden-tab and reduced-motion handling suspend sound or animated movement as appropriate. The existing pre-paint theme script and `localStorage["theme"]` continue on /about/ and utility pages.
+**How it's built.** `/room/interface.js` opens Music & lights from Room options and calls the music player on Play. `/room/room-audio.js` synthesizes both styles locally with Web Audio and suspends playback while the tab is hidden. `/room/viewer.js` updates scene lights and mirror captures. The pre-paint theme script and `localStorage["theme"]` continue on /about/ and utility pages.
 
 **Steps in execution.**
 
-1. **Enter** — Start quiet local music after visitor action.
-2. **Choose** — Switch lo-fi or house, adjust volume or pause.
-3. **Relight** — Apply a preset or change individual light sliders.
-4. **Respect preferences** — Pause on hidden tabs and keep reduced-motion behavior optional.
+1. **Arrive** — Keep music off during loading and entry.
+2. **Play** — Choose Music & lights in Room options and press Play.
+3. **Adjust** — Switch between Lofi and House, change volume or pause.
+4. **Relight** — Apply a preset or expand Adjust lights.
 
 #### S · Browser storage
 
-**In one line.** The room needs no account or backend; theme is the existing saved preference.
+**In one line.** Postcard photos stay in page memory. The editorial theme preference persists locally.
 
-**What it does.** The optional photo adventure keeps captures in the current page, then builds a downloadable postcard image in the browser. It does not upload a visitor's photos. The editorial and utility pages continue to remember the light/dark theme locally.
+**What it does.** The Postcard feature keeps captures in the current page, then builds a downloadable postcard image in the browser. It does not upload a visitor's photos. The editorial and utility pages continue to remember the light/dark theme locally.
 
-**How it's built.** `/room/photo-safari.js` captures the current WebGL canvas, stores the three shots in memory and composes a JPEG data URL for download. No analytics, account or application backend is involved. `localStorage["theme"]` remains active for /about/ and utility pages; historic game keys remain dormant.
+**How it's built.** `/room/photo-safari.js` captures the WebGL canvas, keeps three photos in memory and creates a JPEG blob for download. No account or upload is required. `localStorage["theme"]` remains active for /about/ and utility pages.
 
 **Steps in execution.**
 
@@ -224,13 +224,13 @@ IsaacPerez.co is Isaac's personal site: eleven public pages of hand-written stat
 
 **In one line.** The room and editorial page each own their interface styling.
 
-**What it does.** Room styles live under /room/ for the full-scene canvas, a desktop action rail, compact Explore menu, separated mobile camera and movement zones, and scrollable detail panels. The earlier editorial design moves with its page to /about/ and keeps the original portrait treatment. Utility and legal styles remain separate.
+**What it does.** The full-screen canvas sits behind a portrait button, Room options and a bottom compass. Nearby actions appear above the compass. The view picker and scrollable sheets open on demand. Hide controls clears the view until the next tap. The editorial, utility and legal pages retain their own styles.
 
-**How it's built.** `/room/styles.css` and feature-specific room styles own the homepage interface. On compact screens the D-pad, camera strip and hop/inspect actions occupy distinct safe-area-aware zones. Long copy and settings use scrollable panels that hide the HUD instead of sitting over active arrows or other text. `/css/personal.css` serves /about/, preserving the portrait's rounded mask and reduced-motion handling. `/css/site.css` serves utility pages; pricing adds `/css/photo.css`, and legal pages use `/css/legal.css`. ShootSort and 404 retain their scoped blocks.
+**How it's built.** `/room/styles.css` and feature styles use CSS backdrop filters, translucent fills and highlights for the glass effect. Safe-area insets keep controls inside compact screens. More opaque surfaces cover browsers without blur support. Increased contrast and reduced transparency use solid surfaces. Reduced motion minimizes transitions. `/css/personal.css` preserves the editorial portrait and reduced-motion handling. Utility pages use `/css/site.css`, pricing adds `/css/photo.css` and legal pages use `/css/legal.css`. ShootSort and 404 retain scoped blocks.
 
 **Steps in execution.**
 
-1. **Room** — Load /room/ styles for the canvas, menu, control zones and panels.
+1. **Room** — Load /room/ styles for the canvas, glass controls and scrollable sheets.
 2. **About** — Use /css/personal.css for the readable editorial page.
 3. **Utilities** — Keep existing site, photo and legal styles separate.
 
@@ -238,20 +238,20 @@ IsaacPerez.co is Isaac's personal site: eleven public pages of hand-written stat
 
 **In one line.** Curated public 3D assets and a short film ship separately from private references.
 
-**What it does.** The curated v6 room GLB and separate Mimi/Charlie GLBs supply live geometry. Four RGBM diffuse atlases retain baked light on the original surfaces; dense replacement shoes and cloth carry HDR vertex lighting. A short self-hosted walkthrough captures six moving views of this room asset. The original portrait remains on /about/. Original multi-angle room and close-up reference photos are not published as a gallery.
+**What it does.** The base room, walnut furnishings, woven bedding and separate cat models supply live geometry. Six diffuse atlases, HDR vertex lighting and a room reflection capture carry Blender lighting into the browser. The film shows the original room. Room gallery shows five concept renders. The original portrait appears in the room profile button and on /about/. Original multi-angle room and close-up reference photos are not published as a gallery.
 
-**How it's built.** Public assets are committed under `/room/` and fetched same-origin. The photos, editable Blender scene, generation provenance and local reference-panel server remain under git-ignored `docs/room-preview/` or Isaac's Downloads and are never tracked (`.gitignore`). Exact filename case still matters on Vercel; the unlinked old `Resume.pdf` remains withheld.
+**How it's built.** Public assets are committed under `/room/` and fetched same-origin. Private photos, editable Blender scenes and intermediate files stay outside the deployed tree. Exact filename case still matters on Vercel; the unlinked old `Resume.pdf` remains withheld.
 
 **Steps in execution.**
 
-1. **Load** — Fetch the room and two cat GLBs from /room/.
+1. **Load** — Fetch the doorway cover, base room, furnishings and two cats from /room/.
 2. **Watch** — Play the optional self-hosted film on request.
 3. **Protect** — Keep source photos and provenance out of the public bundle.
 4. **Verify case** — Check changed asset references against exact filenames.
 
 #### E · External services and links
 
-**In one line.** The game loads its media from this origin; outbound links remain ordinary navigation.
+**In one line.** The room loads its media from this origin. Personal and company links use ordinary navigation.
 
 **What it does.** The WebGL assets, captured walkthrough and original music use no third-party runtime service. /room/portfolio.js fetches /about/ from the same origin. Inter is self-hosted for utility pages. Company and personal contact links remain ordinary navigation.
 
@@ -268,11 +268,11 @@ IsaacPerez.co is Isaac's personal site: eleven public pages of hand-written stat
 
 #### H · Fleet commit hooks
 
-**In one line.** The one gate in the whole pipeline — a badly-worded commit message is refused before anything ships.
+**In one line.** Local hooks check commit subjects. GitHub Actions checks the site and runs the Node tests.
 
 **What it does.** This repo borrows the fleet's shared git hooks. A commit whose subject is not a Conventional Commit is rejected outright; a commit that passes gets logged into the CodeByIP dashboard feed.
 
-**How it's built.** `core.hooksPath` points at `/Users/isaacperez/Coding/platform/scripts/hooks`. `commit-msg` enforces Conventional Commits. `post-commit` logs into the CodeByIP activity feed on a best-effort basis; the shared Swift-lint pre-commit hook has no Swift source to lint here. Preview and explicit production approval remain separate from these hooks.
+**How it's built.** `core.hooksPath` points at `/Users/isaacperez/Coding/platform/scripts/hooks`. `commit-msg` enforces Conventional Commits. `post-commit` logs into the CodeByIP activity feed on a best-effort basis. `.github/workflows/web.yml` runs `bash tools/check-site.sh` and `node --test tools/*.test.cjs` on pull requests, pushes to main and manual dispatch. Preview and explicit production approval remain separate from these hooks.
 
 **Steps in execution.**
 
@@ -283,7 +283,7 @@ IsaacPerez.co is Isaac's personal site: eleven public pages of hand-written stat
 
 **Questions.**
 
-- ~~**Q-H1** Does this repository need a new CI or build pipeline for the personal homepage?~~ ✓ No. The approved implementation remains vanilla static HTML/CSS/JS; Vercel git integration is the deployment pipeline (2026-09-11).
+- ~~**Q-H1** Does this repository need a new CI or build pipeline for the personal homepage?~~ ✓ The September 11 decision kept the site static with Vercel git deployment. The current Web workflow verifies the site and tests without an application build.
 
 #### V · Vercel
 
@@ -322,7 +322,7 @@ IsaacPerez.co is Isaac's personal site: eleven public pages of hand-written stat
 
 **Questions.**
 
-- ~~**Q-O1** Does moving the editorial page to /about/ remove pricing, ShootSort or legal URLs from the sitemap?~~ ✓ No. The seven earlier URLs remain and /about/ is added as the eighth; homepage format and route existence are separate decisions (2026-09-22).
+- ~~**Q-O1** Does moving the editorial page to /about/ remove pricing, ShootSort or legal URLs from the sitemap?~~ ✓ No. On September 22, /about/ joined the seven existing URLs. Souvenir and Buckets support later brought the total to ten, and the Rookie privacy page made eleven.
 
 ## Flows (representative packets)
 
@@ -341,11 +341,11 @@ Payload shapes are what the design implies, not measured traffic.
 | # | From → To | Packet | Representative payload |
 |---|---|---|---|
 | 1 | L → V | GET / | `{"path":"/","accept":"text/html"}` |
-| 2 | V → L | 200 room homepage | `{"entry":"toy-eye-level","build":"none"}` |
+| 2 | V → L | 200 room homepage | `{"entry":"automatic","camera":"eye-level","build":"none"}` |
 | 3 | L → C | room styles | `{"sheet":"/room/styles.css"}` |
 | 4 | L → I | room and cat GLBs | `{"base":"/room/"}` |
-| 5 | L → M | room scripts | `{"src":"/room/viewer.js","defer":true}` |
-| 6 | M → T | music and lighting | `{"music":["lofi","house"],"lights":["day","warm","night"]}` |
+| 5 | L → M | room scripts | `{"src":["/room/interface.js","/room/walk.js","/room/viewer.js"],"defer":true}` |
+| 6 | M → T | music and lighting | `{"autoplay":false,"music":["lofi","house"],"lights":["day","warm","night"]}` |
 | 7 | M → A | portfolio content | `{"fetch":"/about/"}` |
 
 ### A retained utility-page visit
@@ -382,28 +382,31 @@ Reference by ID. ✓ resolved (with date) · otherwise open.
 - **Q-D1** (D) The page claims Apple silicon + macOS 14 and a notarized build, taken from `dist/appcast.xml` and the README. Nothing re-checks that when ShootSort ships a release — should the requirements line be generated, or is a page that only changes when the app's floor changes fine as prose?
 - ~~**Q-Q1**~~ (Q) ✓ No. App Store metadata and external systems point at the existing URLs; AGENTS.md marks the path permanent and allows only copy renames — and a rename must match `\bCrib\b` case-sensitively, a precaution the rename commit 85c58c1 records because a case-insensitive replace would mangle the word "describes" in the privacy policy (2026-08-24).
 - ~~**Q-VA1**~~ (VA) ✓ Isaac approved the built-in marin voice, labeled OpenAI voice, for the initial public release. Custom voice enrollment remains disabled; hosted availability still depends on configured public activation and durable budget admission (2026-11-12).
-- ~~**Q-H1**~~ (H) ✓ No. The approved implementation remains vanilla static HTML/CSS/JS; Vercel git integration is the deployment pipeline (2026-09-11).
+- ~~**Q-H1**~~ (H) ✓ The September 11 decision kept the site static with Vercel git deployment. The current Web workflow verifies the site and tests without an application build.
 - ~~**Q-V1**~~ (V) ✓ No. The file is removed and vercel.json returns HTTP 308 to https://firstunit.io/fu-0001. The existing rule is preserved by the personal-site redesign (2026-09-11).
-- ~~**Q-O1**~~ (O) ✓ No. The seven earlier URLs remain and /about/ is added as the eighth; homepage format and route existence are separate decisions (2026-09-22).
+- ~~**Q-O1**~~ (O) ✓ No. On September 22, /about/ joined the seven existing URLs. Souvenir and Buckets support later brought the total to ten, and the Rookie privacy page made eleven.
 
 ## What the platform gives vs what we own
 
-**Platform gives:** Vercel provides git integration on <code>main</code>, TLS, CDN delivery, directory-style URLs and a custom 404 without an application build. <code>vercel.json</code> carries response headers and permanent redirects for <code>/photo</code> and <code>/photo/</code>. <code>.vercelignore</code> withholds the source/prototype and original references under <code>docs/</code>; curated runtime files under <code>/room/</code> ship. GitHub stores the source; fleet hooks supply Conventional Commit enforcement and activity-feed logging. The room's GLBs, film and sound synthesis load from this origin without a backend, analytics, CDN, streaming service or GitHub Actions workflow. Machine-level monitoring is managed outside this repo.
+**Platform gives:** Vercel provides git integration on <code>main</code>, TLS, CDN delivery, directory-style URLs and a custom 404. <code>vercel.json</code> carries response headers and permanent redirects for <code>/photo</code> and <code>/photo/</code>. <code>.vercelignore</code> keeps <code>docs/</code> out of deployment. GitHub Actions runs the site guard and Node tests on pull requests and pushes to main. Fleet hooks enforce Conventional Commits and log activity. Machine-level monitoring is managed outside this repository.
 
-**We own:** The playable room homepage, preserved /about/ editorial page, retained pricing and download pages, seven legal-style pages, custom 404, self-hosted room assets and scripts, page-specific styles, redirect configuration and discovery metadata.
+**We own:** The interactive room homepage, preserved /about/ editorial page, retained pricing and download pages, seven legal-style pages, custom 404, self-hosted room assets and scripts, page-specific styles, redirect configuration and discovery metadata.
 
 ## Planned filesystem
 
 ```
 IsaacPerez.co/
-  index.html            first-person room homepage; links to /about/
+  index.html            eye-level room homepage with links to /about/
   room/                 public room scripts, styles, GLBs and short film
+    walk.js             eye-level movement and routes between views
+    viewer.js           WebGL rendering, input and object taps
+    interface.js        loading, glass controls and panels
   about/index.html      prior Me → Experience → My company page
   css/
     personal.css        /about/ editorial layout and reveals
     site.css            shared utility-page styling and base tokens
     photo.css           /photo/pricing/ only
-    legal.css           six legal-style pages
+    legal.css           seven legal-style pages
   js/
     personal.js         /about/ theme and one-time scroll reveals
     site.js             retained utility-page motion and theme behavior
@@ -417,7 +420,7 @@ IsaacPerez.co/
   buckets/support/      Buckets email support
   rookie/privacy/       Rookie (private home assistant) Google data policy
   404.html              custom not-found page
-  isaac.JPG  isaac.avif  original portrait, now displayed at /about/
+  isaac.JPG  isaac.avif  portrait for the room profile button and /about/
   fonts/                self-hosted Inter; JetBrains Mono is repo-only
   Resume.pdf            old résumé, retained, unlinked and not deployed
   sitemap.xml  robots.txt  vercel.json

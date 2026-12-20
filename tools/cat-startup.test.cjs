@@ -8,7 +8,7 @@ test('both cats can start around the corrected door while their peer occupies th
   const window = { matchMedia() { return { matches: false, addEventListener() {} }; } };
   const document = { hidden: false, querySelector() { return null; }, getElementById() { return null; }, addEventListener() {} };
   const context = vm.createContext({ window, document, MutationObserver: class { observe() {} } });
-  for (const file of ['room-config.js', 'mimi.js']) {
+  for (const file of ['plan.js', 'room-config.js', 'mimi.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../room', file), 'utf8'), context);
   }
   const config = window.ROOM_CONFIG;

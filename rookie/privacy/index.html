@@ -44,7 +44,7 @@
     <header class="legal-header">
       <div class="legal-eyebrow">Rookie home assistant</div>
       <h1 class="legal-title">Privacy</h1>
-      <p class="legal-meta">Last updated: December 16, 2026</p>
+      <p class="legal-meta">Last updated: December 19, 2026</p>
     </header>
 
     <article class="legal-content">
@@ -68,9 +68,15 @@
 
       <h2>How it is used</h2>
       <p>
-        Only to answer its owner's spoken questions, such as what is unread or what is on the calendar
-        today, and only after his voice has been recognized. Rookie fetches what a question needs at
-        the moment it is asked.
+        To answer its owner's questions, such as what is unread or what is on the calendar today.
+        A question is answered only when it is spoken at home after his voice has been recognized,
+        or asked in his own phone app while he is signed in to it. Rookie fetches what a question
+        needs at the moment it is asked.
+      </p>
+      <p>
+        The calendar is also used to tell him about his day without being asked: a short summary
+        each morning, a reminder a few minutes before an event, and a summary of tomorrow when he
+        says goodnight. Mail is never read unless he asks.
       </p>
       <p>
         Rookie does <strong>not</strong> use this data for advertising, sell it, build profiles from it
@@ -79,16 +85,25 @@
 
       <h2>Where it goes</h2>
       <p>
-        To answer a question, the text that question needs is sent to OpenAI's API, which writes the
-        reply and turns it into speech. The reply is then played on speakers in the home. Rookie asks
-        OpenAI not to store the conversation, and OpenAI handles what it receives under its
+        To answer a question or write the morning summary, the text it needs is sent to OpenAI's
+        API, which writes the reply and turns it into speech. The reply is then played on speakers
+        in the home or in his phone app. Rookie asks OpenAI not to store the conversation, and OpenAI
+        handles what it receives under its
         <a href="https://openai.com/enterprise-privacy/">API data policy</a>. Mail that appears to be
-        about money or health is withheld before anything is sent. Nobody else receives this data.
+        about money or health is withheld before anything is sent.
+      </p>
+      <p>
+        The morning summary, and a calendar reminder when he is not in the room, are also sent to
+        his own phone as a notification. That notification passes through his own server at home
+        and Apple's push notification service. Nobody else receives this data.
       </p>
 
       <h2>What is kept</h2>
       <ul>
-        <li>Rookie keeps no copies of mail or calendar events. They are held in memory while a question is answered and then discarded.</li>
+        <li>Rookie keeps no copies of mail. Mail is held in memory while a question is answered and then discarded, and an answer about mail is not saved.</li>
+        <li>Rookie keeps a private record of its owner's questions and its answers, on the home computer, for up to a year, so he can ask what he asked before. An answer about his calendar is part of that record, unless it included an invitation from someone else. He can tell Rookie to forget a day or all of it. The record is included in a backup kept on a storage device in the same home.</li>
+        <li>So that a reminder is not repeated, the title and time of an event Rookie has reminded him of are kept for seven days.</li>
+        <li>A notification sent to his phone stays in his own inbox on his home server.</li>
         <li>Its activity log records that a read happened, when, and what the answer cost. It does not record what was read.</li>
         <li>The sign-in itself (a Google refresh token) is kept in its owner's password manager.</li>
       </ul>
