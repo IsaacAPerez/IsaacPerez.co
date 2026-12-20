@@ -6,7 +6,7 @@ _Question status: **1 open · 8 resolved**._
 
 ## One paragraph
 
-IsaacPerez.co serves ten hand-written static pages with no application build. The homepage opens automatically and silently at eye level in Isaac’s bedroom. Visitors can drag to look, tap the floor to walk, choose a view from the compass or tap objects for details. Glass controls keep the profile, room options and nearby actions within reach on narrow screens. Mimi and Charlie, the adjustable desk, lighting, optional music and a three-photo postcard are part of the live scene. The editorial page at /about/ supplies the profile and monitor content and works independently of WebGL. Eight utility pages retain their URLs. /photo redirects to FIRSTUNIT Studios. Public room assets live under /room/. Original photos and the editable scene stay outside deployment. An optional voice-only guide on both personal routes uses a same-origin Vercel function, public profile facts and the built-in marin voice. It requires explicit activation and durable budget admission. Vercel publishes pushes to main.
+IsaacPerez.co serves eleven hand-written static pages with no application build. The homepage opens automatically and silently at eye level in Isaac’s bedroom. Visitors can drag to look, tap the floor to walk, choose a view from the compass or tap objects for details. Glass controls keep the profile, room options and nearby actions within reach on narrow screens. Mimi and Charlie, the adjustable desk, lighting, optional music and a three-photo postcard are part of the live scene. The editorial page at /about/ supplies the profile and monitor content and works independently of WebGL. Eight utility pages retain their URLs. /photo redirects to FIRSTUNIT Studios. Public room assets live under /room/. Original photos and the editable scene stay outside deployment. An optional voice-only guide on both personal routes uses a same-origin Vercel function, public profile facts and the built-in marin voice. It requires explicit activation and durable budget admission. Vercel publishes pushes to main.
 
 ## Decisions locked
 
@@ -22,7 +22,7 @@ IsaacPerez.co serves ten hand-written static pages with no application build. Th
 | Hosting | Vercel git integration publishes main with no build step. vercel.json retains the response headers and permanent /photo redirects; production publication requires the approved preview. | — |
 | Theme and motion | Keep the editorial /about/ pre-paint theme script and localStorage theme preference. The room starts silently. Music requires Play. Reduced motion skips animated travel and reduces interface motion. Reduced transparency uses solid controls. | — |
 | Asset paths | The root room and nested /about/ use exact absolute paths for their shared /room/ and /css/ resources. Existing nested pages and 404.html keep absolute paths; all references must match filename case exactly. | — |
-| Existing URLs | In September /about/ became the eighth sitemap entry. Souvenir and Buckets support bring the total to ten. Pricing and ShootSort retain their URLs. /photo and /photo/ still return HTTP 308 to FIRSTUNIT Studios. Utility-page section links target /about/# anchors and home links return to the room at /. | User direction · 2026-09-22 |
+| Existing URLs | In September /about/ became the eighth sitemap entry. Souvenir and Buckets support bring the total to ten, and the Rookie privacy page makes eleven. Pricing and ShootSort retain their URLs. /photo and /photo/ still return HTTP 308 to FIRSTUNIT Studios. Utility-page section links target /about/# anchors and home links return to the room at /. | User direction · 2026-09-22 |
 | Commits | Fleet hooks enforce Conventional Commits. Do not bypass them or push an unapproved landing-page change to main. | — |
 
 ## Cost model
@@ -135,13 +135,13 @@ IsaacPerez.co serves ten hand-written static pages with no application build. Th
 
 **In one line.** The privacy, terms and support pages for Quarters, Souvenir and Buckets.
 
-**What it does.** Six plain documents. Support email is `quarters@firstunit.io`, `souvenir@firstunit.io` or `buckets@firstunit.io` according to the product. Souvenir and Buckets have dedicated support pages. For Quarters: a privacy page (last updated May 4 2026) naming exactly what the app collects (Sign in with Apple identifier, chore-proof photos, chat messages, push tokens) and where it lives (Supabase Postgres and storage in AWS us-west-1), a terms page covering households, owners, bills and termination, and a support page. For Souvenir: a privacy page that accounts, field by field, for the one photograph per place that leaves the device when a book is pressed.
+**What it does.** Seven plain documents: six app-facing, plus `/rookie/privacy/`, which says what Isaac's private home voice assistant does with the Gmail and Calendar data its Google sign-in can read. Support email is `quarters@firstunit.io`, `souvenir@firstunit.io` or `buckets@firstunit.io` according to the product. Souvenir and Buckets have dedicated support pages. For Quarters: a privacy page (last updated May 4 2026) naming exactly what the app collects (Sign in with Apple identifier, chore-proof photos, chat messages, push tokens) and where it lives (Supabase Postgres and storage in AWS us-west-1), a terms page covering households, owners, bills and termination, and a support page. For Souvenir: a privacy page that accounts, field by field, for the one photograph per place that leaves the device when a book is pressed.
 
-**How it's built.** `roommate/{privacy,terms,support}/index.html`, `souvenir/{privacy,support}/index.html` and `buckets/support/index.html`. They are the only pages on `/css/legal.css` — the tokens, reset and base type of the fleet design system, without the 76% of it (buttons, cards, navs, heroes, device frames, utilities) these pages never render — a different token set (`--color-accent: #0071e3`, `--space-*`) from the rest of the site — plus the `.legal-*` layout itself, which moved into that file once it turned out all four pages carried the same 106 lines inline. Only Souvenir keeps a page-local `<style>` block, for the table, `<pre>`, `hr`, `code` and `h3` rules it alone needs. Absolute asset paths, canonical links to their exact URLs, no JS beyond the theme pre-paint IIFE. **The path is permanent**: the app renamed RoommateApp → Crib → Quarters and `/roommate/` stayed. Two of the six are renderings, not originals: `/souvenir/privacy/` comes from `~/Coding/Souvenir/docs/privacy.md`, and `/roommate/support/` deliberately summarises and links to `thequarters.app/support` (the URL App Store Connect actually declares) rather than forking that FAQ.
+**How it's built.** `roommate/{privacy,terms,support}/index.html`, `souvenir/{privacy,support}/index.html` and `buckets/support/index.html` and `rookie/privacy/index.html`. They are the only pages on `/css/legal.css` — the tokens, reset and base type of the fleet design system, without the 76% of it (buttons, cards, navs, heroes, device frames, utilities) these pages never render — a different token set (`--color-accent: #0071e3`, `--space-*`) from the rest of the site — plus the `.legal-*` layout itself, which moved into that file once it turned out all four pages carried the same 106 lines inline. Only Souvenir keeps a page-local `<style>` block, for the table, `<pre>`, `hr`, `code` and `h3` rules it alone needs. Absolute asset paths, canonical links to their exact URLs, no JS beyond the theme pre-paint IIFE. **The path is permanent**: the app renamed RoommateApp → Crib → Quarters and `/roommate/` stayed. Two of the six are renderings, not originals: `/souvenir/privacy/` comes from `~/Coding/Souvenir/docs/privacy.md`, and `/roommate/support/` deliberately summarises and links to `thequarters.app/support` (the URL App Store Connect actually declares) rather than forking that FAQ.
 
 **Steps in execution.**
 
-1. **Serve** — Vercel returns the directory index for /roommate/privacy/, /roommate/terms/, /roommate/support/ /souvenir/privacy/, /souvenir/support/ or /buckets/support/.
+1. **Serve** — Vercel returns the directory index for /roommate/privacy/, /roommate/terms/, /roommate/support/ /souvenir/privacy/, /souvenir/support/, /buckets/support/ or /rookie/privacy/.
 2. **Style** — legal.css provides the tokens and the shared .legal-* layout; only Souvenir adds a page-local block.
 3. **Read** — Static prose — collection, use, storage, choices, children, changes, contact.
 4. **Exit** — One footer link back to isaacperez.co.
@@ -309,20 +309,20 @@ IsaacPerez.co serves ten hand-written static pages with no application build. Th
 
 **In one line.** The room and preserved editorial page have distinct canonical public URLs.
 
-**What it does.** The sitemap, robots file, per-page canonicals, share metadata and pricing OfferCatalog remain. All existing routes remain, with Souvenir and Buckets support bringing the sitemap to ten pages.
+**What it does.** The sitemap, robots file, per-page canonicals, share metadata and pricing OfferCatalog remain. All existing routes remain, with Souvenir and Buckets support and the Rookie privacy page bringing the sitemap to eleven pages.
 
 **How it's built.** `sitemap.xml` lists the room at `/`, editorial page at `/about/`, pricing, ShootSort, Souvenir privacy and support, Buckets support and the three Quarters pages. `/photo/` is excluded because it redirects. `404.html` is excluded and marked noindex. The room and editorial page each use their exact canonical; existing utility URLs remain unchanged.
 
 **Steps in execution.**
 
-1. **Add** — List all ten public URLs, including Souvenir and Buckets support.
+1. **Add** — List all eleven public URLs, including Souvenir and Buckets support and the Rookie privacy page.
 2. **Canonicalize** — Point / and /about/ to their own exact production URLs.
 3. **Share** — Keep page-specific Open Graph and Twitter metadata.
 4. **Audit** — Compare sitemap paths, real pages and intentional redirects.
 
 **Questions.**
 
-- ~~**Q-O1** Does moving the editorial page to /about/ remove pricing, ShootSort or legal URLs from the sitemap?~~ ✓ No. On September 22, /about/ joined the seven existing URLs. Souvenir and Buckets support later brought the total to ten.
+- ~~**Q-O1** Does moving the editorial page to /about/ remove pricing, ShootSort or legal URLs from the sitemap?~~ ✓ No. On September 22, /about/ joined the seven existing URLs. Souvenir and Buckets support later brought the total to ten, and the Rookie privacy page made eleven.
 
 ## Flows (representative packets)
 
@@ -384,13 +384,13 @@ Reference by ID. ✓ resolved (with date) · otherwise open.
 - ~~**Q-VA1**~~ (VA) ✓ Isaac approved the built-in marin voice, labeled OpenAI voice, for the initial public release. Custom voice enrollment remains disabled; hosted availability still depends on configured public activation and durable budget admission (2026-11-12).
 - ~~**Q-H1**~~ (H) ✓ The September 11 decision kept the site static with Vercel git deployment. The current Web workflow verifies the site and tests without an application build.
 - ~~**Q-V1**~~ (V) ✓ No. The file is removed and vercel.json returns HTTP 308 to https://firstunit.io/fu-0001. The existing rule is preserved by the personal-site redesign (2026-09-11).
-- ~~**Q-O1**~~ (O) ✓ No. On September 22, /about/ joined the seven existing URLs. Souvenir and Buckets support later brought the total to ten.
+- ~~**Q-O1**~~ (O) ✓ No. On September 22, /about/ joined the seven existing URLs. Souvenir and Buckets support later brought the total to ten, and the Rookie privacy page made eleven.
 
 ## What the platform gives vs what we own
 
 **Platform gives:** Vercel provides git integration on <code>main</code>, TLS, CDN delivery, directory-style URLs and a custom 404. <code>vercel.json</code> carries response headers and permanent redirects for <code>/photo</code> and <code>/photo/</code>. <code>.vercelignore</code> keeps <code>docs/</code> out of deployment. GitHub Actions runs the site guard and Node tests on pull requests and pushes to main. Fleet hooks enforce Conventional Commits and log activity. Machine-level monitoring is managed outside this repository.
 
-**We own:** The interactive room homepage, preserved /about/ editorial page, retained pricing and download pages, six legal-style pages, custom 404, self-hosted room assets and scripts, page-specific styles, redirect configuration and discovery metadata.
+**We own:** The interactive room homepage, preserved /about/ editorial page, retained pricing and download pages, seven legal-style pages, custom 404, self-hosted room assets and scripts, page-specific styles, redirect configuration and discovery metadata.
 
 ## Planned filesystem
 
@@ -406,7 +406,7 @@ IsaacPerez.co/
     personal.css        /about/ editorial layout and reveals
     site.css            shared utility-page styling and base tokens
     photo.css           /photo/pricing/ only
-    legal.css           six legal-style pages
+    legal.css           seven legal-style pages
   js/
     personal.js         /about/ theme and one-time scroll reveals
     site.js             retained utility-page motion and theme behavior
@@ -418,6 +418,7 @@ IsaacPerez.co/
   souvenir/privacy/     rendered from Souvenir/docs/privacy.md
   souvenir/support/     Souvenir email support
   buckets/support/      Buckets email support
+  rookie/privacy/       Rookie (private home assistant) Google data policy
   404.html              custom not-found page
   isaac.JPG  isaac.avif  portrait for the room profile button and /about/
   fonts/                self-hosted Inter; JetBrains Mono is repo-only
