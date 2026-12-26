@@ -8,6 +8,7 @@
     // Curated Blender fidelity pass with persistent HDR diffuse lighting.
     modelUrl: '/room/room-fidelity-v6.glb',
     workbenchUrl: '/room/workbench.glb',
+    bathUrl: '/room/bath.glb',
     textilesUrl: '/room/cloth.glb',
     lightingUrl: '/room/lighting/manifest-v9.json',
     entranceDoor: { ...entry, direction: [-Math.cos(swing), Math.sin(swing)] },

@@ -102,7 +102,7 @@
     lighting.preset = preset;
     sceneRevision++; emit('lighting:state', { ...lighting }); invalidate();
   }
-  function lightGroup(name) { return /bathroom|vanity/i.test(name) ? 'bathroom' : /window|daylight key/i.test(name) ? 'daylight' : 'lamps'; }
+  function lightGroup(name) { return /bathroom|vanity|^Bath [|]/i.test(name) ? 'bathroom' : /window|daylight key/i.test(name) ? 'daylight' : 'lamps'; }
   function lampTint(color) {
     const t = lighting.warmth;
     return color.map((value, i) => value * ([1, 1 - .25 * t, 1 - .58 * t][i] / [1, .9125, .797][i]));
@@ -334,6 +334,7 @@
         float bands = sin(across) + .45*sin(2.75*across+p.y*11.);
         return 1. + .062*weight*bands + .036*sin(across*.29);
       }
+      ${window.RoomBath.glsl}
       vec3 studioLight(vec3 original, vec3 n) {
         vec2 plan = vec2(vWorld.x, -vWorld.z);
         if (uSurfaceMode == 27 || uSurfaceMode == 21) {
@@ -378,6 +379,12 @@
           return mix(high,low,smoothstep(0.,.25,drop));
         }
         if (uSurfaceMode == 6 || uSurfaceMode == 15) {
+          if (plan.y >= 3.22 && plan.x > 3.875) {
+            vec3 spill = bathFloorLight(plan);
+            if (plan.x >= 3.95) return spill;
+            vec3 edge = studioUV(plan/vec2(4.,4.2),vec4(1120,8,916,962));
+            return mix(edge,spill,smoothstep(3.875,3.95,plan.x));
+          }
           if (plan.x > 4.) {
             float depth = smoothstep(4.,4.57,plan.x);
             return studioUV(vec2(3.4,plan.y)/vec2(4.,4.2),vec4(1120,8,916,962)) * mix(.46,.13,depth);
@@ -394,6 +401,15 @@
         }
         if (uSurfaceMode == 7 && vWorld.z < -4.176 && vWorld.z > -4.18)
           return studioUV((vWorld.xy-vec2(2.17,.74))/vec2(1.66,1.91), vec4(8,1200,720,830)) * (.35+.65*max(n.z,0.));
+        // The bedroom ceiling atlas ends at x=4. Keep the bathroom's warm
+        // ceiling bounce independent of the texels at that boundary.
+        if (uSurfaceMode == 8 && plan.x > 4.75) return bathCeiling(plan);
+        if (uSurfaceMode == 27 && abs(plan.x-4.85)<.001 && n.x>.8) {
+          float falloff = smoothstep(.12,1.95,vWorld.y);
+          return vec3(.61,.54,.47)*(.56+.44*falloff)*(.77+.23*smoothstep(2.55,3.52,plan.y));
+        }
+        if (uSurfaceMode == 38 && vWorld.z > -3.10)
+          return vec3(.4,.359,.312) * (.55+.45*smoothstep(.0,.53,vWorld.y));
         if (uSurfaceMode == 8 && n.y < -.7) return studioUV(vec2(vWorld.x,4.2+vWorld.z)/vec2(4.,4.2), vec4(1058,1320,675,710));
         if (uSurfaceMode == 9 && n.y > .7 && vWorld.y > .779)
           return studioUV((plan-vec2(1.735,3.505))/vec2(.4,.59), vec4(742,1350,300,442));
@@ -492,6 +508,10 @@
         if (finish != 0) {
           vec3 pigment = base.rgb;
           interiorFinish(finish, vWorld - vec3(0., finish == 5 ? uDeskHeight : 0., 0.), pigment, n, roughness);
+          base.rgb = pigment;
+        } else if (uSurfaceMode >= 34) {
+          vec3 pigment = base.rgb;
+          bathFinish(uSurfaceMode,vWorld,pigment,n,roughness,emission);
           base.rgb = pigment;
         } else if (uSurfaceMode == 10 && vWorld.x < 1.71) {
           base.rgb *= grain(vWorld.yx);
@@ -678,10 +698,13 @@
         vec3 reflected = reflect(-v, n);
         vec3 environment = mix(vec3(0.11,0.085,0.065), vec3(0.38,0.36,0.32), reflected.y * 0.5 + 0.5)
           + vec3(0.16,0.22,0.29) * max(-reflected.x, 0.0) * windowReach;
-        if (vWorld.x < 4.0 && vWorld.z >= -4.2 && vWorld.z <= 0.) {
+        if (uSurfaceMode == 38 || uSurfaceMode == 39) {
+          environment = bathReflection(vWorld,reflected,roughness);
+        } else if (vWorld.x < 4.0 && vWorld.z >= -4.2 && vWorld.z <= 0.) {
           vec3 probe = studioReflection(reflected,roughness);
           float coverage = uBakedMode > 0 ? smoothstep(.0,.31,baked.g) : 1.;
-          environment = probe * mix(.22,1.,coverage) + vec3(.035,.032,.03);
+          float reach = uSurfaceMode == 6 && vWorld.z < -3.22 ? 1.-smoothstep(3.84,4.,vWorld.x) : 1.;
+          environment = mix(environment,probe * mix(.22,1.,coverage) + vec3(.035,.032,.03), reach);
         }
         float sky = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
         float windowBounce = max(dot(n, vec3(-0.72,0.68,0.12)), 0.0) * windowReach;
@@ -690,7 +713,8 @@
           (vec3(mix(0.14, 0.20, sky)) + vec3(0.18,0.20,0.22) * windowBounce) * lowerWallShade
           + environment * fresnel(nv, f0) * (1.0 - roughness * 0.55);
         float bathroom = smoothstep(4.8, 5.6, vWorld.x);
-        float ambientLevel = 0.008 + uRoomLight.x * 0.72 + mix(uRoomLight.y, uRoomLight.z, bathroom) * 0.272;
+        float ambientLevel = .008 + mix(.72*uRoomLight.x + .272*uRoomLight.y,
+                                          .20*uRoomLight.x + .792*uRoomLight.z, bathroom);
         vec3 ambientTint = mix(vec3(1), vec3(1.04,0.92,0.76), uRoomLight.w * (1.0 - uRoomLight.x));
         color = color * mix(0.60 + 0.40 * contact, 1.0, metallic) + ambient * ambientLevel * ambientTint * ao * contact + emission;
         if (uBakedMode > 0) {
@@ -893,6 +917,7 @@
   // Keep the lightmapped room intact on disk. Replace only the old props and
   // apply the new layout before computing bounds, mirror planes and collisions.
   const retiredProps = new Set([
+    ...(config.bathUrl ? window.RoomBath.retired : []),
     ...plan.retire, 'Closed laptop', 'Desk catchall', 'Fabric in desk catchall', 'Desk large mat',
     'Desk small speaker', 'Desk small speaker.001', 'Desk pegboard trays and tools',
     'R3 | Desk small speaker driver and badge', 'R3 | Desk small speaker.001 driver and badge',
@@ -913,6 +938,8 @@
     ['Olive duvet with edge drape', 33], ['Grey quilt rumpled across foot', 33],
     ['Olive pillow', 33], ['Olive pillow.001', 33],
     ['70 inch oak standing desk', 3], ['North wall', 4], ['Desk wall pegboard', 5],
+    ['Bathtub', 38], ['Black bathroom hamper', 41], ['Hamper lid', 41], ['Bathroom ceiling', 8],
+    ...window.RoomBath.flooring.map(([name]) => [name, 6]),
     ['Bedroom floorboards', 6], ['Runtime | Closet floor', 6], ['Walnut | Slats and shelf light', 7], ['Bedroom ceiling', 8],
     ['Bedside black drawers', 9], ['Walnut | Bedside', 10], ['Workbench | Desktop kit', 11],
     ['Circular video panel diffuser', 14], ['Window low bookcase', 12], ['Walnut | Printer', 12], ['Desk collectible shelf', 13],
@@ -1010,6 +1037,7 @@
         }
       }
       const index = primitive.indices === undefined ? null : accessor(json, binary, primitive.indices);
+      if (config.bathUrl && name === 'Plants') window.RoomBath.keepPlants(index, position.data, model);
       const normal = attrs.NORMAL === undefined ? generatedNormals(position.data, index && index.data) : accessor(json, binary, attrs.NORMAL).data;
       const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
       function attribute(location, data, components) {
@@ -1059,7 +1087,8 @@
         });
         p.forEach((v, axis) => { worldBounds.min[axis] = Math.min(worldBounds.min[axis], v); worldBounds.max[axis] = Math.max(worldBounds.max[axis], v); });
       }
-      const fillMode = studioSurfaces.get(name) || (/wall|return|soffit|lintel/i.test(name) ? 27 : 0);
+      const finish = url === config.bathUrl && window.RoomBath.finishes[materialDefinitions[primitive.material].name];
+      const fillMode = finish || studioSurfaces.get(name) || (/wall|return|soffit|lintel/i.test(name) ? 27 : 0);
       imported.push({ name, fillMode, bounds: worldBounds, originalBounds: { min: worldBounds.min.slice(), max: worldBounds.max.slice() },
         originalModel: new Float32Array(model), vao, material, model, normal: normalMatrix(model), indexType, count, hasTangent: attrs.TANGENT !== undefined, center: transformPoint(model, center),
         cullRadius: Math.hypot(worldBounds.max[0] - worldBounds.min[0], worldBounds.max[1] - worldBounds.min[1],
@@ -1088,6 +1117,9 @@
         if (node.name === 'Bedroom floorboards') {
           addPrimitive(primitives[0], nodeMatrix({translation: [4,0,-.82], scale: [.58/4,1,2.38/4.2]}),
             'Runtime | Closet floor');
+          if (config.bathUrl) for (const [name,x0,x1,z0,z1] of window.RoomBath.flooring) {
+            addPrimitive(primitives[0], nodeMatrix({translation: [x0,0,-z0], scale: [(x1-x0)/4,1,(z1-z0)/4.2]}), name);
+          }
         } else if (node.name === 'Closet fittings') {
           for (const z of [-3.11, -2.30]) {
             addPrimitive(primitives[0], nodeMatrix({rotation: [0,0,Math.SQRT1_2,Math.SQRT1_2],
@@ -1190,14 +1222,15 @@
     }
   }
   async function loadModel() {
-    const [model, workbench, cloth] = await Promise.all([
-      importModel(config.modelUrl || '/room/room-cat-furniture.glb', false, 38),
+    const [model, workbench, cloth, bath] = await Promise.all([
+      importModel(config.modelUrl || '/room/room-cat-furniture.glb', false, 35),
       config.workbenchUrl ? importModel(config.workbenchUrl, false, 21) : null,
       config.textilesUrl ? importModel(config.textilesUrl, false, 6) : null,
+      config.bathUrl ? importModel(config.bathUrl, false, 3) : null,
       loadBakedLighting(),
     ]);
     meshes = model.meshes; lights = model.lights; triangleCount = model.triangles;
-    for (const addition of [workbench, cloth]) if (addition) {
+    for (const addition of [workbench, cloth, bath]) if (addition) {
       meshes.push(...addition.meshes);
       triangleCount += addition.triangles;
     }
@@ -1417,7 +1450,7 @@
       lastCaptureCamera: mirror.lastCaptureCamera, reflectedEye: mirror.reflectedEye, sceneRevision: mirror.sceneRevision }));
   }
   function mirrorTarget(mirror, width, height) {
-    const limit = compactViewport.matches ? 640 : 1344;
+    const limit = mirror.id === 'bathroom' ? (compactViewport.matches ? 1024 : 1728) : (compactViewport.matches ? 640 : 1344);
     const scale = Math.min(limit / width, limit / height, 1), w = Math.max(1, Math.round(width * scale)), h = Math.max(1, Math.round(height * scale));
     if (mirror.target && mirror.width === w && mirror.height === h) return;
     if (mirror.target) { gl.deleteTexture(mirror.target.texture); gl.deleteRenderbuffer(mirror.target.depth); gl.deleteFramebuffer(mirror.target.framebuffer); }

@@ -139,10 +139,10 @@
       forward = right = turn = tilt = 0;
     }
 
-    function glide(end, yaw, pitch, id, reduced) {
+    function glide(end, yaw, pitch, id, reduced, maxLength = Infinity) {
       if (!canStand(end.x, end.z)) return false;
       const path = route({ x: camera.x, z: camera.z }, end);
-      if (!path) return false;
+      if (!path || (Number.isFinite(maxLength) && path.slice(1).reduce((sum, p, i) => sum + distance(path[i], p), 0) > maxLength)) return false;
       const points = smooth(path), lengths = [0];
       for (let i = 1; i < points.length; i++) lengths.push(lengths[i - 1] + distance(points[i - 1], points[i]));
       const length = lengths[lengths.length - 1], angle = shortTurn(yaw - camera.yaw);
@@ -185,6 +185,14 @@
       // it. Never send a visitor on a detour because they touched a wall.
       const length = distance(camera, end);
       if (length > 7) return false;
+      // A touch just beyond the desk corner can graze the clearance radius
+      // even when the floor is visible. Allow a short bend through the aisle
+      // on either approach, never a trip around a wall or through the desk.
+      if (length > .04 && canStand(end.x, end.z) &&
+          Math.min(camera.x, end.x) > 3.32 && Math.max(camera.x, end.x) < 5.49 &&
+          Math.max(camera.z, end.z) < -2.5 && (end.x - 3.95)*(camera.x - 3.95) <= 0) {
+        if (glide(end, camera.yaw, camera.pitch, null, reduced, length + .31)) return true;
+      }
       let safe = camera;
       const n = Math.ceil(length / .025);
       for (let i = 1; i <= n; i++) {

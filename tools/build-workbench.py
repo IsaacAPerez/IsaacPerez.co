@@ -161,6 +161,8 @@ def write(path, *kits):
                             pbrMetallicRoughness=dict(roughnessFactor=rough, metallicFactor=metal))
             if kit.name == 'Atelier | Suspension' or name == 'clear':
                 material.update(doubleSided=True, alphaMode='BLEND')
+            if name in ('linen', 'terry'):
+                material['doubleSided'] = True
             if light:
                 material['emissiveFactor'] = light
             materials.append(material)

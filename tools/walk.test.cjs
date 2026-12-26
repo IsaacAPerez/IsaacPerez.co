@@ -189,3 +189,17 @@ test('keyboard motion accelerates and settles without entering the chair', () =>
   walk.step(.04, true);
   assert.ok(walk.camera.yaw > yaw && !walk.active());
 });
+
+test('floor taps round the right desk corner in either direction without clipping', () => {
+  for (const fps of [30, 60]) {
+    const walk = make(), c = walk.camera;
+    Object.assign(c, { x: 3.65, z: -3.33 });
+    for (const [x,z] of [[4.26,-3.81],[3.65,-3.33],[4.57,-3.71],[3.67,-3.318]]) {
+      const yaw = c.yaw;
+      assert.ok(walk.walkTo([x-c.x, -c.y, z-c.z], false));
+      follow(walk, fps);
+      assert.ok(Math.hypot(c.x-x, c.z-z) < .001);
+      assert.equal(c.yaw, yaw);
+    }
+  }
+});
