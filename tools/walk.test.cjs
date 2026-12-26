@@ -12,6 +12,13 @@ const stops = ['entrance', 'desk', 'bed', 'printer', 'sneakers', 'closet'];
 const make = (events = []) => RoomWalk.create(config,
   id => events.push(['destination', id]), id => events.push(['travel', id]));
 
+function setDoor(door, angle) {
+  const a = angle * Math.PI / 180;
+  door.angle = angle;
+  door.direction[0] = -Math.cos(a);
+  door.direction[1] = Math.sin(a);
+}
+
 function follow(walk, fps = 60) {
   const { camera } = walk;
   for (let frame = 0; frame < fps * 6 && walk.active(); frame++) {
@@ -46,6 +53,83 @@ test('return to the entrance through the bathroom passage and from tight corners
     follow(walk);
     assert.equal(walk.destination, 'entrance');
     assert.ok(Math.abs(walk.camera.yaw - config.spawn.portraitYaw) < .001);
+  }
+});
+
+test('the entrance checks the entire swing in both directions without changing the pose', () => {
+  const room = structuredClone(config), door = room.entranceDoor;
+  const walk = RoomWalk.create(room, () => {}, () => {});
+  const open = door.angle;
+  assert.ok(walk.canStand(walk.camera.x, walk.camera.z));
+  assert.ok(!walk.canSwing(0), 'the visitor starts inside the sweep');
+  assert.ok(walk.canSwing(open));
+  // This spot clears both endpoints, but the middle of the arc crosses it.
+  const x = 3.324, z = -1.05;
+  Object.assign(walk.camera, { x, z });
+  assert.ok(walk.canStand(x, z));
+  assert.ok(!walk.canSwing(0));
+  assert.equal(door.angle, open);
+  assert.deepEqual([walk.camera.x, walk.camera.z], [x, z]);
+  setDoor(door, 0);
+  assert.ok(walk.canStand(x, z));
+  assert.ok(!walk.canSwing(open));
+  setDoor(door, open / 2);
+  assert.ok(!walk.canStand(x, z));
+});
+
+test('closing the entrance clears the closet approach and keeps guided views accessible', () => {
+  const room = structuredClone(config), door = room.entranceDoor;
+  const walk = RoomWalk.create(room, () => {}, () => {});
+  const open = door.angle;
+  assert.ok(!walk.canStand(3.75, -1.2));
+  assert.ok(walk.goTo('closet', false, false));
+  follow(walk);
+  assert.ok(walk.canSwing(0));
+  for (let angle = open; angle >= 0; angle--) {
+    setDoor(door, angle);
+    assert.ok(walk.canStand(walk.camera.x, walk.camera.z));
+  }
+  assert.ok(walk.canStand(3.75, -1.2));
+  assert.ok(!walk.canStand(room.spawn.x, room.spawn.z));
+  const start = RoomWalk.create(room, () => {}, () => {}).camera;
+  assert.ok(walk.canStand(start.x, start.z));
+  for (const [x, z] of [[3.75, -1.2], [6.25, -4.41]]) {
+    Object.assign(walk.camera, { x, z });
+    assert.ok(walk.goTo('entrance', true, false));
+    follow(walk);
+    assert.equal(walk.destination, 'entrance');
+    assert.ok(Math.hypot(walk.camera.x - start.x, walk.camera.z - start.z) < .001);
+    assert.ok(Math.abs(walk.camera.yaw - room.spawn.portraitYaw) < .001);
+    assert.ok(walk.canSwing(open));
+  }
+  for (const id of stops) {
+    assert.ok(walk.goTo(id, false, false));
+    follow(walk, 30);
+    assert.equal(walk.destination, id);
+  }
+  setDoor(door, open);
+  assert.ok(walk.goTo('entrance', false, true));
+  assert.ok(Math.hypot(walk.camera.x - room.spawn.x, walk.camera.z - room.spawn.z) < .001);
+});
+
+test('the portrait closet view stays outside the swing and connects to every stop', () => {
+  const room = structuredClone(config), door = room.entranceDoor, open = door.angle;
+  const stop = room.stops.closet.portrait;
+  const walk = RoomWalk.create(room, () => {}, () => {});
+  for (const angle of [open, 0]) {
+    setDoor(door, angle);
+    for (const source of stops) {
+      assert.ok(walk.goTo(source, true, true));
+      assert.ok(walk.goTo('closet', true, false));
+      follow(walk, 30);
+      assert.equal(walk.destination, 'closet');
+      const { x, y, z } = walk.camera;
+      assert.ok(Math.hypot(x - stop.x, z - stop.z) < .001);
+      const ray = RoomWalk.ray(walk.camera, 0, 0, 1);
+      const delta = [stop.aim[0] - x, stop.aim[1] - y, stop.aim[2] - z];
+      assert.ok(ray.every((r, i) => Math.abs(r - delta[i] / Math.hypot(...delta)) < .001));
+      assert.ok(walk.canSwing(angle === open ? 0 : open));
+    }
   }
 });
 

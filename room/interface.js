@@ -13,6 +13,16 @@
   const places = byId('places');
   const placesToggle = byId('places-toggle');
   const deskToggle = byId('desk-toggle');
+  const doorToggle = byId('door-toggle'), mirrorToggle = byId('mirror-toggle');
+  doorToggle.addEventListener('click', () => window.RoomPreview.toggleDoor('door'));
+  mirrorToggle.addEventListener('click', () => window.RoomPreview.toggleDoor('mirror'));
+  window.addEventListener('room:doors', ({ detail: state }) => {
+    doorToggle.hidden = !state.door;
+    mirrorToggle.hidden = !state.mirror;
+    doorToggle.textContent = state.blocked ? 'Step back' : state.open ? 'Close door' : 'Open door';
+    mirrorToggle.setAttribute('aria-label', state.right ? 'Slide mirror left to reveal tech storage' : 'Slide mirror right to reveal clothes');
+    mirrorToggle.querySelector('path').setAttribute('d', state.right ? 'M20 12H4m6-6-6 6 6 6' : 'M4 12h16m-6-6 6 6-6 6');
+  });
   const hint = byId('gesture-hint');
   const help = byId('help');
   const welcome = byId('welcome');

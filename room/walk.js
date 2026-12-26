@@ -12,21 +12,48 @@
 
   function create(config, arrive, travel) {
     const { spawn, stops, entranceDoor: door, bounds, obstacles } = config;
-    const camera = { x: spawn.x, y: height, z: spawn.z, yaw: spawn.yaw, pitch: spawn.pitch };
     const aisles = config.aisles.map(([x, z]) => ({ x, z }));
+    const start = entrancePoint();
+    const camera = { x: start.x, y: height, z: start.z, yaw: spawn.yaw, pitch: spawn.pitch };
     const keys = new Set();
     let flight = null, destination = 'entrance', look = null, forward = 0, right = 0, turn = 0, tilt = 0;
+
+    function entrancePoint() {
+      // The coats occupy the usual start when shut. Keep the same view from
+      // the nearest aisle, where there is also space to reopen the door.
+      if (canStand(spawn.x, spawn.z)) return spawn;
+      return aisles.reduce((a, b) => distance(a, spawn) < distance(b, spawn) ? a : b);
+    }
+
+    function hitsDoor(x, z, east, north, pad) {
+      const dx = x - door.hinge[0], dy = -z - door.hinge[1];
+      const u = dx * east + dy * north, v = dy * east - dx * north;
+      return (u > -pad && u < door.width + pad && Math.abs(v) < .019 + pad) ||
+        (u > -.03 - pad && u < door.width + .03 + pad && v > -.38 - pad && v < .01 + pad);
+    }
+
+    // Pure preflight in degrees. Keep the visitor in place during an accepted
+    // swing and update door.angle and door.direction together on each frame.
+    function canSwing(toAngle) {
+      if (!Number.isFinite(toAngle) || toAngle < 0 || toAngle > 90) return false;
+      const delta = toAngle - door.angle, count = Math.max(1, Math.ceil(Math.abs(delta) * 2));
+      // Cover even a grazing contact between samples. In door coordinates
+      // the visitor moves along an arc of this radius about the hinge.
+      const r = Math.hypot(camera.x - door.hinge[0], -camera.z - door.hinge[1]);
+      const pad = radius + r * Math.abs(delta) * Math.PI / (360 * count);
+      for (let i = 0; i <= count; i++) {
+        const a = (door.angle + delta * i / count) * Math.PI / 180;
+        if (hitsDoor(camera.x, camera.z, -Math.cos(a), Math.sin(a), pad)) return false;
+      }
+      return true;
+    }
 
     function canStand(x, z) {
       // Use the union of the rooms so the camera can cross each threshold.
       for (const [dx, dz] of rim) {
         if (!bounds.some(b => x + dx >= b.minX && x + dx <= b.maxX && z + dz >= b.minZ && z + dz <= b.maxZ)) return false;
       }
-      // The entrance leaf and the hooks behind it are at an angle.
-      const d = door.direction, dx = x - door.hinge[0], dy = -z - door.hinge[1];
-      const u = dx * d[0] + dy * d[1], v = dx * -d[1] + dy * d[0];
-      if (u > -radius && u < door.width + radius && Math.abs(v) < .019 + radius) return false;
-      if (u > -.03 - radius && u < door.width + .03 + radius && v > -.38 - radius && v < .01 + radius) return false;
+      if (hitsDoor(x, z, door.direction[0], door.direction[1], radius)) return false;
       for (const box of obstacles) {
         if (box.name === 'Open entrance door' || box.minY >= height + .10 || box.maxY <= .04) continue;
         const rx = Math.max(box.minX - x, 0, x - box.maxX), rz = Math.max(box.minZ - z, 0, z - box.maxZ);
@@ -46,10 +73,12 @@
 
     // Almost every move is a straight shot. For a blocked path, find the
     // shortest chain of mutually visible aisle points, including the narrow
-    // gap between the desk and the closet. Cache static links across taps.
+    // gap between the desk and the closet. Reuse links until the leaf moves.
     const links = new Map();
+    let linkAngle = door.angle;
     function route(start, end) {
       if (clear(start, end)) return [start, end];
+      if (linkAngle !== door.angle) { links.clear(); linkAngle = door.angle; }
       const nodes = [start, end, ...aisles];
       const costs = nodes.map(() => Infinity), previous = [], visited = new Set();
       costs[0] = 0;
@@ -141,9 +170,10 @@
       if (t === 1) finish(true);
     }
     function goTo(id, portrait, reduced) {
-      if (id === 'entrance') return glide(spawn, portrait ? spawn.portraitYaw : spawn.yaw, spawn.pitch, id, reduced);
+      if (id === 'entrance') return glide(entrancePoint(), portrait ? spawn.portraitYaw : spawn.yaw, spawn.pitch, id, reduced);
       if (!Object.hasOwn(stops, id)) return false;
-      const stop = stops[id], [x, y, z] = stop.aim;
+      const preset = stops[id], stop = portrait && preset.portrait ? preset.portrait : preset;
+      const [x, y, z] = stop.aim;
       const dx = x - stop.x, dz = z - stop.z;
       return glide(stop, Math.atan2(dx, -dz), Math.atan2(y - height, Math.hypot(dx, dz)), id, reduced);
     }
@@ -212,7 +242,7 @@
       if (dz && canStand(camera.x, camera.z + dz)) camera.z += dz;
       return true;
     }
-    return { camera, canStand, goTo, walkTo, aim, cancel, drag, keyDown, keyUp, active, step,
+    return { camera, canStand, canSwing, goTo, walkTo, aim, cancel, drag, keyDown, keyUp, active, step,
       get destination() { return destination; } };
   }
 

@@ -22,7 +22,8 @@
       bed:      { x: 1.84, z: -1.21, aim: [.99, 1.07, -3.15] },
       sneakers: { x: 2.06, z: -2.82, aim: [1.43, 1.31, -.76] },
       printer:  { x: 1.49, z: -1.64, aim: [.27, 1.11, -1.68] },
-      closet:   { x: 1.95, z: -1.79, aim: [3.99, 1.24, -2.18] },
+      closet:   { x: 1.95, z: -1.79, aim: [3.99, 1.24, -2.18],
+        portrait: { x: 1.05, z: -1.82, aim: [3.99, 1.24, -1.85] } },
     },
     // Intermediate points for detours around the bed, chair and both doorways.
     aisles: [

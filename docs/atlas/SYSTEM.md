@@ -6,7 +6,7 @@ _Question status: **1 open · 8 resolved**._
 
 ## One paragraph
 
-IsaacPerez.co serves eleven hand-written static pages with no application build. The homepage opens automatically and silently at eye level in Isaac’s bedroom. Visitors can drag to look, tap the floor to walk, choose a view from the compass or tap objects for details. Glass controls keep the profile, room options and nearby actions within reach on narrow screens. Mimi and Charlie, the adjustable desk, lighting, optional music and a three-photo postcard are part of the live scene. The editorial page at /about/ supplies the profile and monitor content and works independently of WebGL. Eight utility pages retain their URLs. /photo redirects to FIRSTUNIT Studios. Public room assets live under /room/. Original photos and the editable scene stay outside deployment. An optional voice-only guide on both personal routes uses a same-origin Vercel function, public profile facts and the built-in marin voice. It requires explicit activation and durable budget admission. Vercel publishes pushes to main.
+IsaacPerez.co serves eleven hand-written static pages with no application build. The homepage opens automatically and silently at eye level in Isaac’s bedroom. Visitors can drag to look, tap the floor to walk, choose a view from the compass or tap objects for details. Glass controls keep the profile, room options and nearby actions within reach on narrow screens. Visitors can swing the bedroom door, slide the mirrored closet panel, raise the desk, meet Mimi and Charlie, adjust the lighting, play music or make a three-photo postcard. The editorial page at /about/ supplies the profile and monitor content and works independently of WebGL. Eight utility pages retain their URLs. /photo redirects to FIRSTUNIT Studios. Public room assets live under /room/. Original photos and the editable scene stay outside deployment. An optional voice-only guide on both personal routes uses a same-origin Vercel function, public profile facts and the built-in marin voice. It requires explicit activation and durable budget admission. Vercel publishes pushes to main.
 
 ## Decisions locked
 
@@ -45,7 +45,7 @@ IsaacPerez.co serves eleven hand-written static pages with no application build.
 
 **In one line.** A quiet, eye-level visit to Isaac’s room with a direct reading route at /about/.
 
-**What it does.** The bedroom and connecting bathroom use a 70-inch desk and queen mattress as scale references. Drag to look around, tap the floor to walk or use the compass to visit Entrance, Desk, Bedside, Printer, Sneakers or Closet. Tap a shoe, collectible or monitor to look closer. Use the nearby desk control to raise or lower the workstation. Isaac’s portrait opens Me, Experience and My company. Room options contains Music & lights, Mimi & Charlie, Postcard, Room gallery, the film, the optional AI voice guide, help and Hide controls.
+**What it does.** The bedroom and connecting bathroom use a 70-inch desk and queen mattress as scale references. Drag to look around, tap the floor to walk or use the compass to visit Entrance, Desk, Bedside, Printer, Sneakers or Closet. Tap a shoe, collectible or monitor to look closer. Use the desk control to raise or lower the workstation. Choose Closet for two glass controls, or tap the bedroom door or mirrored panel directly. Close the door for a clear view of the project trays. Slide the mirror to the right to see the clothes and drawers on the left. Isaac’s portrait opens Me, Experience and My company. Room options contains Music & lights, Mimi & Charlie, Postcard, Room gallery, the film, the optional AI voice guide, help and Hide controls.
 
 **How it's built.** `index.html` serves the doorway cover and loading progress. `/room/interface.js` reveals the canvas automatically on `room:ready` and shows Reload on failure. Read about Isaac links to `/about/` during loading, on error and in How to explore. `/room/viewer.js` renders the scene and passes input to `/room/walk.js`. The same glass controls serve compact and wide screens. `/room/portfolio.js` reads the editorial page for the profile and desk monitor.
 
@@ -175,18 +175,19 @@ IsaacPerez.co serves eleven hand-written static pages with no application build.
 
 **In one line.** Small, same-origin browser scripts make the static room explorable.
 
-**What it does.** The WebGL viewer loads the room, furnishings, bedding and cats behind the doorway cover. A single eye-level camera supports free walking and six named views. Separate scripts handle cat movement, the adjustable desk, mirrors, portfolio content, object details, local music and postcards. Menus and detail dialogs suspend navigation. Postcard framing keeps movement available.
+**What it does.** The WebGL viewer loads the room, furnishings, bedding and cats behind the doorway cover. A single eye-level camera supports free walking and six named views. Separate scripts handle cat movement, the adjustable desk, the hinged door, the sliding mirror, portfolio content, object details, local music and postcards. Menus and detail dialogs suspend navigation. Postcard framing keeps movement available.
 
-**How it's built.** The root loads `/room/viewer.js` with `renderer-math.js`, `room-config.js` and feature IIFEs under `/room/`. The desk kit in `workbench.glb` moves with the monitor. The same file holds the fixed chair and its translucent mesh, the shelf figures and 63 pairs of sneakers. The walnut wall, bedside lamp, printer and closet inserts stay fixed. The room uses four original light atlases, two Cycles atlases for the studio and doorway, HDR vertex light and a panoramic reflection from Blender. `interior.js` adds material relief and `lens.js` applies depth-based contact shadows and highlight diffusion after mirror capture. `cloth.glb` replaces the duvet, pillows and throw. Baked diffuse lighting remains stable during movement. PBR materials, cat contact, mirrors and the monitor stay live. RGBM decoding preserves straight RGB because alpha stores light magnitude. The viewer culls out-of-view meshes, limits its frame work to 60 Hz on desktop or 30 Hz on compact and touch screens, and redraws mirrors only when needed. `walk.js` keeps the camera at 1.55 m and plans paths around furniture. Reduced motion finishes travel immediately. `viewer.js` dispatches a cancelable `room:tap` with the camera ray. Object hits take priority over walking. `interface.js` manages Room options and the compass. Object cues stay hidden behind panels. The inspector caches its scene targets and the cats use bounded route data. Blender and the viewer share `plan.js` to place the entry beside the shoe cases. `portfolio.js` fetches `/about/` on first story use. `/about/` loads `/js/personal.js` for its native reveals. Pricing and ShootSort retain `/js/site.js`. No framework or third-party script is required.
+**How it's built.** The root loads `/room/viewer.js` with `renderer-math.js`, `room-config.js` and feature IIFEs under `/room/`. The desk kit in `workbench.glb` moves with the monitor. The same file holds the fixed chair and its translucent mesh, the shelf figures and 63 pairs of sneakers. The walnut wall, bedside lamp, printer and closet inserts stay fixed. Blender and the viewer share `plan.js` for the entrance and closet. Two bags lie side by side on the right shelf below the header. The left cabinet, hangers and clothes fit between the sliding panel and the back wall. The room uses four original light atlases, two Cycles atlases for the studio and doorway, HDR vertex light and a panoramic reflection from Blender. `interior.js` adds material relief and `lens.js` applies depth-based contact shadows and highlight diffusion after mirror capture. `cloth.glb` replaces the duvet, pillows and throw. Baked diffuse lighting remains stable during movement. PBR materials, cat contact, mirrors and the monitor stay live. RGBM decoding preserves straight RGB because alpha stores light magnitude. The viewer culls out-of-view meshes, limits its frame work to 60 Hz on desktop or 30 Hz on compact and touch screens, and redraws mirrors only when needed. `walk.js` keeps the camera at 1.55 m and plans routes around furniture. The portrait Closet preset in `room-config.js` steps back to frame both the door and the mirror. `doors.js` loads before the viewer and tests taps against the moving door and glass. It animates the 68° swing and the mirror slide independently. `walk.canSwing` checks the whole arc, including the coats, before the door moves. With the door shut, Entrance uses a nearby aisle to keep the camera clear. Reduced motion finishes travel and door movement immediately. `viewer.js` dispatches a cancelable `room:tap` with the camera ray. Object hits take priority over walking. `interface.js` manages Room options and the compass. Object cues stay hidden behind panels. The inspector caches its scene targets and the cats use bounded route data. `portfolio.js` fetches `/about/` on first story use. `/about/` loads `/js/personal.js` for its native reveals. Pricing and ShootSort retain `/js/site.js`. No framework or third-party script is required.
 
 **Steps in execution.**
 
 1. **Load geometry** — Load three room GLBs, six diffuse atlases, a material map, a reflection map and the cat GLBs.
 2. **Navigate** — Drag to look, tap the floor or choose a view. WASD and arrows move or turn. Page Up and Page Down tilt the view.
-3. **Inspect** — Tap an object or press E to inspect a nearby item.
-4. **Open a panel** — Pause movement for menus and dialogs. Allow framing while taking photos.
-5. **Read content** — Fetch /about/ for the monitor and profile.
-6. **Capture** — Use the live scene for postcard photos.
+3. **Move the doors** — Choose Closet and use the controls, or tap the door or mirror directly. Tap again to reverse the motion.
+4. **Inspect** — Tap an object or press E to inspect a nearby item.
+5. **Open a panel** — Pause movement for menus and dialogs. Allow framing while taking photos.
+6. **Read content** — Fetch /about/ for the monitor and profile.
+7. **Capture** — Use the live scene for postcard photos.
 
 #### T · Mood controls
 
@@ -344,7 +345,7 @@ Payload shapes are what the design implies, not measured traffic.
 | 2 | V → L | 200 room homepage | `{"entry":"automatic","camera":"eye-level","build":"none"}` |
 | 3 | L → C | room styles | `{"sheet":"/room/styles.css"}` |
 | 4 | L → I | room and cat GLBs | `{"base":"/room/"}` |
-| 5 | L → M | room scripts | `{"src":["/room/interface.js","/room/walk.js","/room/viewer.js"],"defer":true}` |
+| 5 | L → M | room scripts | `{"src":["/room/interface.js","/room/walk.js","/room/doors.js","/room/viewer.js"],"defer":true}` |
 | 6 | M → T | music and lighting | `{"autoplay":false,"music":["lofi","house"],"lights":["day","warm","night"]}` |
 | 7 | M → A | portfolio content | `{"fetch":"/about/"}` |
 
@@ -398,7 +399,9 @@ Reference by ID. ✓ resolved (with date) · otherwise open.
 IsaacPerez.co/
   index.html            eye-level room homepage with links to /about/
   room/                 public room scripts, styles, GLBs and short film
-    walk.js             eye-level movement and routes between views
+    room-config.js      room bounds, obstacles and camera presets
+    walk.js             eye-level travel and door swing clearance
+    doors.js            bedroom door and sliding mirror motion and hit tests
     viewer.js           WebGL rendering, input and object taps
     interface.js        loading, glass controls and panels
   about/index.html      prior Me → Experience → My company page

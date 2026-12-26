@@ -15,8 +15,12 @@ def apply(objects):
     for name in PLAN['retire']:
         if name in objects:
             bpy.data.objects.remove(objects[name], do_unlink=True)
-    for names, (x, h, depth, dx, dh, dz) in PLAN['move']:
-        transform = Matrix.Translation((dx, -dz, dh)) @ Matrix.Diagonal((x, depth, h, 1))
+    for names, move in PLAN['move']:
+        x, h, depth, dx, dh, dz = move[:6]
+        yaw = move[6] if len(move) > 6 else 0
+        transform = (Matrix.Translation((dx, -dz, dh)) @
+                     Matrix.Rotation(radians(yaw), 4, 'Z') @
+                     Matrix.Diagonal((x, depth, h, 1)))
         for name in names:
             obj = objects[name]
             obj.matrix_world = transform @ obj.matrix_world

@@ -35,20 +35,21 @@
   <link rel="stylesheet" href="/room/object-play.css?v=11">
   <link rel="stylesheet" href="/room/photo-safari.css?v=11">
   <link rel="stylesheet" href="/room/cat-play-ui.css?v=11">
-  <script src="/room/plan.js?v=10" defer></script>
+  <script src="/room/plan.js?v=12" defer></script>
   <script src="/room/lens.js?v=9" defer></script>
   <script src="/room/interior.js?v=9" defer></script>
-  <script src="/room/room-config.js?v=11" defer></script>
+  <script src="/room/room-config.js?v=12" defer></script>
   <script src="/room/portfolio.js" defer></script>
   <script src="/room/monitor-screen.js?v=9" defer></script>
   <script src="/room/room-audio.js" defer></script>
-  <script src="/room/interface.js?v=11" defer></script>
+  <script src="/room/interface.js?v=12" defer></script>
   <script src="/room/cat-behaviors.js?v=10" defer></script>
   <script src="/room/mimi.js" defer></script>
   <script src="/room/cat-play.js" defer></script>
   <script src="/room/renderer-math.js" defer></script>
-  <script src="/room/walk.js?v=11" defer></script>
-  <script src="/room/viewer.js?v=11" defer></script>
+  <script src="/room/walk.js?v=12" defer></script>
+  <script src="/room/doors.js?v=12" defer></script>
+  <script src="/room/viewer.js?v=12" defer></script>
   <script src="/room/cat-play-ui.js?v=11" defer></script>
   <script src="/room/object-play.js?v=11" defer></script>
   <script src="/room/photo-safari.js?v=11" defer></script>
@@ -91,7 +92,7 @@
     </div>
     <dialog id="help" aria-labelledby="help-title">
       <div class="panel-heading"><h2 id="help-title">How to explore</h2><button aria-label="Close help" id="help-close">×</button></div>
-      <p>Drag to look around. Tap the floor to walk or an object to look closer.</p>
+      <p>Drag to look around. Tap the floor to walk. Tap the bedroom door or closet mirror to move it.</p>
       <p>Choose a view from the compass or use the arrows to move between places.</p>
       <p class="keyboard-help">Use WASD to walk, arrow keys to turn or move, Page Up and Page Down to tilt, and E to inspect.</p>
       <p>Tap once to bring hidden controls back.</p>
@@ -147,6 +148,8 @@
     <div id="room-controls">
       <p id="gesture-hint" hidden>Drag to look · Tap the floor to walk</p>
       <div id="context-actions">
+        <button class="glass" id="door-toggle" hidden>Close door</button>
+        <button class="glass" id="mirror-toggle" hidden>Slide mirror<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
         <button class="glass" id="desk-toggle" aria-controls="desk-controls" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16V4m-3 3 3-3 3 3m-6 6 3 3 3-3M11 10h11m-9 0v10m7-10v10"/></svg>Height</button>
         <button class="glass" id="inspect-object" hidden><span>Look closer</span></button>
       </div>

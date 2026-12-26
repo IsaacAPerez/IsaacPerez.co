@@ -23,7 +23,7 @@
     console.error('Room:', error);
   }
   if (!gl) { fail(new Error('This browser does not support WebGL 2.')); return; }
-  if (!runtimeMath || !window.RoomWalk) { fail(new Error('The room renderer helpers are unavailable.')); return; }
+  if (!runtimeMath || !window.RoomWalk || !window.RoomDoors) { fail(new Error('The room renderer helpers are unavailable.')); return; }
 
   const identity = () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   function multiply(a, b) {
@@ -79,6 +79,10 @@
 
   const walk = window.RoomWalk.create(config, id => emit('room:destination', { id }), id => emit('room:travel', { id }));
   const camera = walk.camera;
+  const leaf = config.entranceDoor;
+  const doors = window.RoomDoors.create(leaf, walk.canSwing);
+  const hinged = [], slider = [];
+  let closetMirror, panel, doorCue = '';
   const portrait = () => window.matchMedia('(orientation: portrait)').matches;
   let loaded = false, meshes = [], triangleCount = 0, nearId = null;
   let dirty = true, frameId = 0, lastTime = 0, nextFrameTime = 0, destroyed = false;
@@ -237,7 +241,7 @@
       uniform sampler2D uBakedTexture, uStudioTexture, uReflectionTexture, uReturnsTexture;
       uniform float uDeskHeight;
       uniform vec2 uStudioRanges;
-      uniform vec4 planDoor;
+      uniform vec4 uPlanDoor;
       uniform vec4 uCatShadow[2], uCatPaws[8];
       uniform vec2 uCatSupport;
       uniform vec4 uRoomLight;
@@ -337,8 +341,22 @@
             return returnLight(vec2((plan.y-.49)/3.71, vWorld.y/2.65), vec4(6,6,545,389));
           if (abs(plan.y-.49)<.001 && n.z<-.86)
             return returnLight(vec2(1.-plan.x/4.,vWorld.y/2.65),vec4(6,405,545,361));
-          if (abs(plan.x-4.)<.001 && n.x<-.86)
-            return returnLight(vec2((3.22-plan.y)/2.73, vWorld.y/2.65), vec4(563,6,454,440));
+          if (abs(plan.x-4.)<.001 && n.x<-.86) {
+            // The narrow return beside the jamb used to be permanently
+            // shaded by the coats. Soften the shade as the leaf moves away.
+            if (plan.y < .84 && vWorld.y < 2.26) {
+              float open = smoothstep(.22,.95,uPlanDoor.w);
+              float height = smoothstep(.06,2.26,vWorld.y);
+              vec3 bounce = returnLight(vec2((3.22-.61)/2.73,2.21/2.65), vec4(563,6,454,440));
+              float edge = smoothstep(.49,.59,plan.y) * (1.-smoothstep(.72,.825,plan.y));
+              return bounce * (.71+.29*edge) * mix(.48,1.,height) * mix(1.,.14+.86*height*height,open);
+            }
+            // The old oversized bags occluded the header in the light bake.
+            // Extend the clean wall light down just across that patch.
+            float patchWeight = (1.-smoothstep(.26,.39,abs(plan.y-1.46))) * smoothstep(2.19,2.26,vWorld.y);
+            float h = mix(vWorld.y,max(vWorld.y,2.405),patchWeight);
+            return returnLight(vec2((3.22-plan.y)/2.73, h/2.65), vec4(563,6,454,440));
+          }
           if (abs(plan.y+2.04)<.001 && n.z<-.86)
             return returnLight(vec2((plan.x-1.88)/3.12,vWorld.y/2.65),vec4(6,778,282,239));
           if (n.y>.85 && vWorld.y<.002 && plan.y<0.)
@@ -359,7 +377,21 @@
           vec3 low = returnLight(board,vec4(585,778,432,152));
           return mix(high,low,smoothstep(0.,.25,drop));
         }
-        if (uSurfaceMode == 6 || uSurfaceMode == 15) return studioUV(plan/vec2(4.,4.2), vec4(1120,8,916,962));
+        if (uSurfaceMode == 6 || uSurfaceMode == 15) {
+          if (plan.x > 4.) {
+            float depth = smoothstep(4.,4.57,plan.x);
+            return studioUV(vec2(3.4,plan.y)/vec2(4.,4.2),vec4(1120,8,916,962)) * mix(.46,.13,depth);
+          }
+          // Replace the fixed wedge under the old open leaf with nearby
+          // floor illumination and a moving contact shadow in hinge space.
+          float weight = smoothstep(3.40,3.55,plan.x) * (1.-smoothstep(1.33,1.64,plan.y));
+          vec2 samplePoint = vec2(mix(plan.x,3.4,weight),plan.y);
+          vec3 light = studioUV(samplePoint/vec2(4.,4.2), vec4(1120,8,916,962));
+          vec2 d = uPlanDoor.xy-vWorld.xz;
+          float along = clamp(dot(d,uPlanDoor.zw),0.,.835);
+          float gap = length(d-along*uPlanDoor.zw);
+          return light * (1.-.48*exp(-16.*gap)-.27*exp(-3.5*gap)) * (1.-.28*weight);
+        }
         if (uSurfaceMode == 7 && vWorld.z < -4.176 && vWorld.z > -4.18)
           return studioUV((vWorld.xy-vec2(2.17,.74))/vec2(1.66,1.91), vec4(8,1200,720,830)) * (.35+.65*max(n.z,0.));
         if (uSurfaceMode == 8 && n.y < -.7) return studioUV(vec2(vWorld.x,4.2+vWorld.z)/vec2(4.,4.2), vec4(1058,1320,675,710));
@@ -598,7 +630,7 @@
           if (vWorld.y > 1.34) baked = vec3(.89,.84,.81)*(.81+.22*(vWorld.y-1.35));
         }
         if (uSurfaceMode == 24) {
-          float along = dot(planDoor.xy-vWorld.xz,planDoor.zw);
+          float along = dot(uPlanDoor.xy-vWorld.xz,uPlanDoor.zw);
           vec3 doorLight = returnLight(vec2(1.-along/.835, vWorld.y/2.14),vec4(477,778,96,239));
           baked = (.052 + .84 * doorLight) * (.65+.21*n.y+.35*max(-n.x,0.));
           float u = abs(along-.4175);
@@ -743,12 +775,10 @@
       'Roughness', 'Metallic', 'NormalScale', 'OcclusionStrength', 'MapMask', 'UVSets', 'UVTransforms', 'LightCount',
       'LightPosition', 'LightColor', 'LightDirection', 'LightCones', 'ShadowIndex', 'ShadowCube', 'ShadowPlanes',
       'Actor', 'Cat', 'CatFeet', 'CatSteps', 'CatMotion', 'CatPose', 'CatShadow', 'CatPaws', 'CatSupport', 'RoomLight',
-      'StudioTexture', 'ReturnsTexture', 'InteriorTexture', 'ReflectionTexture', 'StudioRanges', 'DeskHeight',
+      'StudioTexture', 'ReturnsTexture', 'InteriorTexture', 'ReflectionTexture', 'StudioRanges', 'DeskHeight', 'PlanDoor',
       'BakedMode', 'BakedTexture', 'BakedRange', 'ClipEnabled', 'ClipPlane', 'DisplayBounds', 'SurfaceMode', 'SurfaceTexture', 'SurfaceProjection']
       .map(name => [name, gl.getUniformLocation(program, 'u' + name)]));
     gl.useProgram(program);
-    const leaf = config.entranceDoor;
-    gl.uniform4f(gl.getUniformLocation(program,'planDoor'),leaf.hinge[0],-leaf.hinge[1],-leaf.direction[0],leaf.direction[1]);
     depthProgram = gl.createProgram();
     gl.attachShader(depthProgram, shader(gl.VERTEX_SHADER, `#version 300 es
       layout(location=0) in vec3 aPosition;
@@ -883,13 +913,13 @@
     ['Olive duvet with edge drape', 33], ['Grey quilt rumpled across foot', 33],
     ['Olive pillow', 33], ['Olive pillow.001', 33],
     ['70 inch oak standing desk', 3], ['North wall', 4], ['Desk wall pegboard', 5],
-    ['Bedroom floorboards', 6], ['Walnut | Slats and shelf light', 7], ['Bedroom ceiling', 8],
+    ['Bedroom floorboards', 6], ['Runtime | Closet floor', 6], ['Walnut | Slats and shelf light', 7], ['Bedroom ceiling', 8],
     ['Bedside black drawers', 9], ['Walnut | Bedside', 10], ['Workbench | Desktop kit', 11],
     ['Circular video panel diffuser', 14], ['Window low bookcase', 12], ['Walnut | Printer', 12], ['Desk collectible shelf', 13],
   ]);
   const adjustments = new Map();
-  for (const [names, [x,y,z,tx,ty,tz]] of plan.move) {
-    const pose = nodeMatrix({scale: [x,y,z], translation: [tx,ty,tz]});
+  for (const [names, [x,y,z,tx,ty,tz,yaw = 0]] of plan.move) {
+    const pose = multiply(rotationY(yaw, [tx,ty,tz]), nodeMatrix({scale: [x,y,z]}));
     for (const name of names) adjustments.set(name, pose);
   }
   // Apply this to the hinge parent once, so the hooks, handle, coats and leaf
@@ -964,7 +994,7 @@
     });
     const fallback = { base: [0.7, 0.7, 0.7, 1], emissive: [0, 0, 0], cutoff: -1, maps: [], mapMask: 0, roughness: 0.8, metallic: 0,
       normalScale: 1, occlusionStrength: 1, uvSets: new Int32Array(5), transforms: new Float32Array(Array(5).fill([1,0,0,0,1,0,0,0,1]).flat()) };
-    function addPrimitive(primitive, model, name) {
+    function addPrimitive(primitive, model, name, onHinge) {
       if (primitive.mode !== undefined && primitive.mode !== 4) throw new Error('The layout exporter must use triangle meshes.');
       const attrs = primitive.attributes, material = materials[primitive.material] || fallback;
       const position = accessor(json, binary, attrs.POSITION);
@@ -1020,8 +1050,13 @@
       for (let i = 0; i < position.data.length; i++) center[i % 3] += position.data[i] / position.count;
       const count = index ? index.count : position.count;
       const worldBounds = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
+      const local = onHinge && { min: worldBounds.min.slice(), max: worldBounds.max.slice() };
       for (let i = 0; i < position.data.length; i += 3) {
         const p = transformPoint(model, position.data.subarray(i, i + 3));
+        if (onHinge) window.RoomDoors.local(p, leaf).forEach((v, axis) => {
+          local.min[axis] = Math.min(local.min[axis], v);
+          local.max[axis] = Math.max(local.max[axis], v);
+        });
         p.forEach((v, axis) => { worldBounds.min[axis] = Math.min(worldBounds.min[axis], v); worldBounds.max[axis] = Math.max(worldBounds.max[axis], v); });
       }
       const fillMode = studioSurfaces.get(name) || (/wall|return|soffit|lintel/i.test(name) ? 27 : 0);
@@ -1030,16 +1065,36 @@
         cullRadius: Math.hypot(worldBounds.max[0] - worldBounds.min[0], worldBounds.max[1] - worldBounds.min[1],
           worldBounds.max[2] - worldBounds.min[2]) * .5,
         mirrored: model[0] * (model[5] * model[10] - model[6] * model[9]) - model[4] * (model[1] * model[10] - model[2] * model[9]) + model[8] * (model[1] * model[6] - model[2] * model[5]) < 0 });
+      if (onHinge) {
+        const mesh = imported[imported.length - 1];
+        hinged.push({ mesh, ...local, center: mesh.center.slice() });
+      }
       triangles += Math.floor(count / 3);
       if (anatomy) for (let i = 0; i < position.data.length; i += 3) samples.push(transformPoint(model, position.data.subarray(i, i + 3)));
     }
-    const visit = (index, parent) => {
+    const visit = (index, parent, onHinge = false) => {
       const node = json.nodes[index], model = multiply(parent, nodeMatrix(node));
       if (url === config.modelUrl && config.workbenchUrl) {
         if (retiredProps.has(node.name)) return;
         placeFurnishing(node.name, model);
+        if (node.name === 'R4 | Entrance open door hinge') onHinge = true;
       }
-      if (node.mesh !== undefined) for (const primitive of json.meshes[node.mesh].primitives) addPrimitive(primitive, model, node.name || '');
+      if (node.mesh !== undefined) {
+        const primitives = json.meshes[node.mesh].primitives;
+        for (const primitive of primitives) addPrimitive(primitive, model, node.name || '', onHinge);
+        // The original floor stopped at the mirror track, and the rail behind
+        // the fixed panel had no supports. Reuse the floor quad and chrome
+        // tube so opening the left bay doesn't reveal the void or a floating rod.
+        if (node.name === 'Bedroom floorboards') {
+          addPrimitive(primitives[0], nodeMatrix({translation: [4,0,-.82], scale: [.58/4,1,2.38/4.2]}),
+            'Runtime | Closet floor');
+        } else if (node.name === 'Closet fittings') {
+          for (const z of [-3.11, -2.30]) {
+            addPrimitive(primitives[0], nodeMatrix({rotation: [0,0,Math.SQRT1_2,Math.SQRT1_2],
+              translation: [4.45,1.95,z], scale: [.75,.3,.75]}), 'Runtime | Closet rail bracket');
+          }
+        }
+      }
       const reference = node.extensions && node.extensions.KHR_lights_punctual;
       if (reference && json.extensions && json.extensions.KHR_lights_punctual) {
         const light = json.extensions.KHR_lights_punctual.lights[reference.light];
@@ -1049,7 +1104,7 @@
           intensity: light.intensity === undefined ? 1 : light.intensity, color: light.color || [1, 1, 1], range: light.range || 0,
           cones: [Math.cos(light.spot && light.spot.innerConeAngle || 0), Math.cos(light.spot && light.spot.outerConeAngle || Math.PI / 4)] });
       }
-      for (const child of node.children || []) visit(child, model);
+      for (const child of node.children || []) visit(child, model, onHinge);
     };
     const scene = json.scenes && json.scenes[json.scene || 0];
     if (!scene) throw new Error('The room GLB has no scene.');
@@ -1226,6 +1281,14 @@
         captures: 0, lastTime: 0, width: 0, height: 0, target: null, visible: false, reason: 'not rendered', signature: '' };
       mirrors.push(mirror); surfaces.forEach(mesh => { mesh.mirror = mirror; });
     }
+    closetMirror = mirrors.find(m => m.id === 'closet');
+    panel = meshes.find(m => m.name === 'Closet mirror panel');
+    if (closetMirror && panel) {
+      for (const mesh of meshes) if (mesh === panel || mesh.mirror === closetMirror) {
+        slider.push({ mesh, centerZ: mesh.center[2] });
+      }
+      closetMirror.start = [closetMirror.min[2], closetMirror.max[2]];
+    }
     meshes.filter(mesh => mesh.name === 'Runtime | Monitor screen').forEach(mesh => { mesh.screen = true; });
     const desktop = meshes.find(mesh => mesh.name === '70 inch oak standing desk');
     desk.loaded = !!desktop && meshes.some(mesh => mesh.name === 'Runtime | Desk upper legs');
@@ -1259,6 +1322,58 @@
   }
   function deskClear(height) {
     return !desk.topCollider || runtimeMath.deskClearance(desk.topCollider, height - desk.initial, camera);
+  }
+  // Always derive the hardware, hooks, clothes and panel from their loaded
+  // transforms. Incremental rotations would slowly move them off the hinge.
+  function rotateDoor(delta) {
+    const [x, y] = leaf.hinge, [east, north] = leaf.direction;
+    const rotation = multiply(rotationY(delta, [x, 0, -y]), nodeMatrix({translation: [-x, 0, y]}));
+    for (const { mesh, center, min, max } of hinged) {
+      if (delta === 0) {
+        // Restore the tight vertex bounds at rest, especially on curved hooks.
+        mesh.model = mesh.originalModel;
+        mesh.normal = normalMatrix(mesh.model);
+        mesh.center = center;
+        mesh.bounds.min = mesh.originalBounds.min.slice();
+        mesh.bounds.max = mesh.originalBounds.max.slice();
+        continue;
+      }
+      mesh.model = multiply(rotation, mesh.originalModel);
+      mesh.normal = normalMatrix(mesh.model);
+      mesh.center = transformPoint(rotation, center);
+      // Bound the oriented box in XZ. East is negative, north is positive.
+      mesh.bounds.min[0] = x + east * max[0] + north * min[2];
+      mesh.bounds.max[0] = x + east * min[0] + north * max[2];
+      mesh.bounds.min[2] = -y - north * max[0] + east * max[2];
+      mesh.bounds.max[2] = -y - north * min[0] + east * min[2];
+    }
+  }
+  function slideMirror(offset) {
+    for (const { mesh, centerZ } of slider) {
+      mesh.model[14] = mesh.originalModel[14] + offset;
+      mesh.center[2] = centerZ + offset;
+      mesh.bounds.min[2] = mesh.originalBounds.min[2] + offset;
+      mesh.bounds.max[2] = mesh.originalBounds.max[2] + offset;
+    }
+    // Moving parallel to the mirror leaves the reflection plane unchanged.
+    const m = closetMirror;
+    m.min[2] = m.start[0] + offset; m.max[2] = m.start[1] + offset;
+    m.point[2] = (m.min[2] + m.max[2]) / 2;
+    m.corners.forEach((p, i) => { p[2] = i % 2 ? m.max[2] : m.min[2]; });
+  }
+  function stepDoors(dt, instant = motionPreference.matches) {
+    if (!doors.moving) return;
+    doors.step(dt, instant, rotateDoor, slideMirror);
+    sceneRevision++; shadowDirty = true; dirty = true;
+    if (!doors.moving) updateProximity();
+  }
+  function toggleDoor(id) {
+    if (inputBlocked() || !slider.length || !hinged.length || !['door', 'mirror'].includes(id)) return false;
+    if (!doors.toggle(id)) return goTo('closet');
+    if (id === 'door') stopInput();
+    stepDoors(0);
+    updateProximity(); invalidate();
+    return true;
   }
   function applyDeskHeight(height) {
     desk.height = height;
@@ -1322,7 +1437,7 @@
     // A small static floor-occlusion field adds contact at furniture feet without
     // a screen-space pass. It affects only upward surfaces near floor height.
     const size = 256, data = new Uint8Array(size * size);
-    const feet = obstacles.filter(b => (b.minY || 0) < 0.07 && (b.maxY || 3) > 0.15);
+    const feet = obstacles.filter(b => b.name !== 'Open entrance door' && (b.minY || 0) < 0.07 && (b.maxY || 3) > 0.15);
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
       const px = -0.2 + (x + 0.5) / size * 7.6, pz = -5 + (y + 0.5) / size * 5.4;
       let occlusion = 1;
@@ -1465,9 +1580,23 @@
       const d = Math.hypot(camera.x - p.x, camera.z - p.z);
       if (d < 1.05 && d < distance && inView(p.x, p.y + p.height * .5, p.z, .44)) { nearest = cat.id; distance = d; }
     }
+    if (slider.length && hinged.length) {
+      const state = doors.state;
+      const closet = walk.destination === 'closet';
+      const nearby = !near && !nearest && camera.x < 3.99 && camera.z > -3.25;
+      const door = closet || (nearby && inView(3.84 + leaf.direction[0] * .45, 1.3, -.5 - leaf.direction[1] * .45, .62));
+      const mirror = closet || (nearby && inView(...closetMirror.point, .72));
+      const blocked = door && !doors.swinging && !walk.canSwing(state.open ? 0 : plan.entrance.angle);
+      const cue = [door, mirror, blocked, state.open, state.right].join();
+      if (force || doorCue !== cue) {
+        doorCue = cue;
+        emit('room:doors', { door, mirror, blocked, ...state });
+      }
+    }
     if (force || nearest !== nearId) { nearId = nearest; emit('room:proximity', { id: nearId }); }
   }
   function goTo(id) {
+    if (doors.swinging) stepDoors(0, true);
     if (!loaded || destroyed || !walk.goTo(id, portrait(), motionPreference.matches)) return false;
     dragging = null;
     updateProximity(); invalidate();
@@ -1514,6 +1643,7 @@
   }
   function drawPass(viewProjection, eye, catData, reflected = false, clipPlane = null, capture = false) {
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.useProgram(program);
+    gl.uniform4f(uniforms.PlanDoor, leaf.hinge[0], -leaf.hinge[1], -leaf.direction[0], leaf.direction[1]);
     gl.uniformMatrix4fv(uniforms.ViewProjection, false, viewProjection); gl.uniform3fv(uniforms.Camera, eye);
     gl.uniform1i(uniforms.ClipEnabled, !!clipPlane);
     if (clipPlane) gl.uniform4fv(uniforms.ClipPlane, clipPlane);
@@ -1610,7 +1740,7 @@
     if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
     if (!loaded) { gl.viewport(0, 0, width, height); gl.clearColor(0.075, 0.081, 0.09, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); return; }
     uploadMonitor();
-    if (shadowDirty && (!desk.moving || performance.now() - lastShadowUpdate > 200)) buildShadowCube();
+    if (shadowDirty && (!(desk.moving || doors.moving) || performance.now() - lastShadowUpdate > 200)) buildShadowCube();
     const view = viewMatrix(), perspective = projection(width / height), mainVP = multiply(perspective, view);
     const eye = [camera.x, camera.y, camera.z], catData = prepareCats(), now = performance.now();
     const signature = [...eye, camera.yaw, camera.pitch, width, height, sceneRevision].join(',');
@@ -1668,6 +1798,7 @@
       if (walk.active() && inputBlocked()) stopInput();
       if (walk.step(dt, motionPreference.matches)) { dirty = true; updateProximity(); }
       stepDesk(dt);
+      if (doors.moving && !sceneSuspended()) stepDoors(dt);
     }
     let catChanged = false;
     for (const cat of cats) {
@@ -1676,7 +1807,7 @@
     if (catChanged) { dirty = true; sceneRevision++; updateProximity(); }
     if (catPlay && catPlay.step(dt)) { dirty = true; sceneRevision++; }
     if (dirty || pendingMirror) { render(); dirty = false; }
-    if (walk.active() || (catPlay && catPlay.active) || cats.some(cat => cat.controller.active) || (!sceneSuspended() && (desk.moving || pendingMirror))) frameId = requestAnimationFrame(frame);
+    if (walk.active() || (catPlay && catPlay.active) || cats.some(cat => cat.controller.active) || (!sceneSuspended() && (desk.moving || doors.moving || pendingMirror))) frameId = requestAnimationFrame(frame);
     else { lastTime = 0; nextFrameTime = 0; }
   }
   function invalidate() {
@@ -1691,6 +1822,13 @@
     // A direct hit on an object has priority over the floor behind it.
     const detail = { clientX, clientY, focalLength, direction, origin: [camera.x, camera.y, camera.z] };
     if (!window.dispatchEvent(new CustomEvent('room:tap', { detail, cancelable: true }))) return;
+    if (slider.length && !entrance.classList.contains('photo-open')) {
+      const target = direction.map((d, i) => detail.origin[i] + 5 * d);
+      const hit = window.RoomDoors.pick(detail.origin, target, leaf, hinged, panel.bounds, rayBox);
+      if (hit && visibility(hit.point, { horizontalAngle: Math.PI, verticalAngle: Math.PI,
+        ignoreNames: ['Entrance open door', 'Closet mirror panel'] }).visible && toggleDoor(hit.id)) return;
+    }
+    if (doors.swinging) stepDoors(0, true);
     if (walk.walkTo(direction, motionPreference.matches)) {
       emit('room:walk-target', { clientX, clientY });
       updateProximity(); invalidate();
@@ -1744,6 +1882,7 @@
     const key = event.key.toLowerCase();
     if (key === 'escape') stopInput();
     if (moveKeys.includes(key)) {
+      if (doors.swinging) stepDoors(0, true);
       event.preventDefault(); walk.keyDown(key); invalidate(); return;
     }
     if (key === 'e' && !event.repeat) {
@@ -1777,7 +1916,7 @@
   window.RoomPreview = {
     get state() { return { position: { x: camera.x, y: camera.y, z: camera.z }, yaw: camera.yaw, pitch: camera.pitch,
       height: camera.y, mode: 'human', loaded, fidelity: config.lightingUrl ? 8 : 0, bakedAtlases: bakedTextures.size, meshes: meshes.length, triangles: triangleCount, lights: lights.length,
-      shadowMapSize: shadow ? shadow.size : 0, shadowBuilds, mirrors: mirrorState(), desk: deskState(),
+      shadowMapSize: shadow ? shadow.size : 0, shadowBuilds, mirrors: mirrorState(), desk: deskState(), doors: doors.state,
       lighting: { ...lighting },
       monitor: { loaded: monitor.loaded, uploads: monitor.uploads, source: monitor.source ? monitor.source.state : null },
       catPlay: catPlay ? catPlay.state : null,
@@ -1788,7 +1927,7 @@
         mainDrawCalls, mirrorDrawCalls, lens: !!lens?.active } }; },
     get cameraState() { return { position: { x: camera.x, y: camera.y, z: camera.z }, yaw: camera.yaw,
       pitch: camera.pitch, mode: 'human', destination: walk.destination, moving: walk.active(), loaded, deskHeight: desk.height }; },
-    reset, goTo, canStand: walk.canStand, visibility, photoVisible, photoAim, captureFrame,
+    reset, goTo, toggleDoor, canStand: walk.canStand, visibility, photoVisible, photoAim, captureFrame,
     get sceneObjects() { return meshes.map(mesh => ({ name: mesh.name, min: mesh.bounds.min.slice(), max: mesh.bounds.max.slice() })); },
     get catPlay() { return catPlay; },
     desk: { setHeight: setDeskHeight, get state() { return deskState(); } },
