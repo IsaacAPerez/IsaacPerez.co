@@ -5,6 +5,7 @@ from math import cos, exp, pi, sin, tau
 from walnut_chair import X, Y, Z, add, cross, lathe, loft, sub, unit
 
 NICKEL = 'bab9b3'
+STEEL = 'ada9a2'
 
 
 def shade(tint, factor):
@@ -34,7 +35,7 @@ def ring(kit, center, axis, radius, wire, count):
         outward = cross(axis, Y)
         rows.append([add(add(center, radial, radius + wire*cos(tau*j/6)),
                          outward, -wire*sin(tau*j/6)) for j in range(6)])
-    loft(kit, rows, NICKEL, 'chrome', closed=True)
+    loft(kit, rows, NICKEL, 'eyelets', closed=True)
 
 
 def shower(kit):
@@ -45,6 +46,7 @@ def shower(kit):
           NICKEL, 'chrome', count=24)
     hooks = [5354, 5475, 5620, 5777, 5901, 6046, 6180, 6298, 6453, 6591, 6723, 6837]
     axes = [unit((.26, 0, (-1)**k)) for k in range(len(hooks))]
+    kit.finishes['eyelets'] = kit.finishes['chrome']
     for x, axis in zip(hooks, axes):
         ring(kit, (x, 2154, -3030), axis, 24, 4.5, 20)
 
@@ -74,6 +76,8 @@ def shower(kit):
             width = hooks[k+1]-hooks[k]
             x = hooks[k] + width*(u - .76*exp(-7*t)*sin(tau*u)/tau) + 10*t*sin(q*2.4+5*t)
             z = -3030 + (55-22*t)*fold + t*9*sin(3*q+8*t)
+            # Tuck the hem into the basin, behind the rounded front lip.
+            z += 112 * max(0, min(1, (882-y)/320))**2
             sag = 9*wave**2*exp(-5*t) + t*7*cos(q*2.7)
             if abs(offset) < 80:
                 sag += (5*sin(1.53*q+crease)+2*sin(4.5*q+crease))*exp(-(offset/45)**2)
@@ -143,6 +147,67 @@ def towel(kit, center, width, length, tint, seed, face=1):
     sheet(kit, rows, 'terry')
 
 
+def bath(kit):
+    # The alcove is revealed as the rings draw towards the far end. Loft a
+    # continuous enamel shell from the kick, over the lip and down to the drain.
+    def contour(y, rx, rz, r):
+        return [(5950+sx*(rx-r)+r*cos(t), y, -2824+sz*(rz-r)-r*sin(t))
+                for i,(sx,sz) in enumerate(((1,-1),(-1,-1),(-1,1),(1,1)))
+                for t in [(i+j/9)*pi/2 for j in range(10)]]
+    shape = [(3,1087,250,16),(11,1087,250,16),(18,1092,255,16),
+             (470,1092,255,16),(473,1094,254,16),(487,1096,259,16),
+             (494,1096,259,16),(501,1093,256,16),(503,1090,252,16),
+             (503,1000,204,83),(501,991,196,87),(494,986,191,92),
+             (415,961,179,100),(224,891,154,116),(160,843,137,120),
+             (138,812,129,120),(128,788,122,113),(126,764,112,109)]
+    loft(kit, [contour(*r) for r in shape], 'eeeae3', 'porcelain')
+    lathe(kit,(5346,124,-2824),Y,[(0,39),(6,39),(12,34)],NICKEL,'chrome')
+    lathe(kit,(5346,134,-2824),Y,[(0,30),(4,30)],'4f504e')
+    lathe(kit,(5346,136,-2824),Y,[(0,27),(4,26)],NICKEL,'chrome')
+
+    # Glazed tiles with narrow, recessed grout lines.
+    box = kit.extrude
+    box((5950,1396,-2558),(2192,1795,16),'84817b')
+    shades = ('e1e1da','e4e2d9','dcded8','e1dfda','dbddd6')
+    for row in range(9):
+        for col in range(6):
+            box((5040+364*col,596+200*row,-2572),(361,197,12),
+                shades[(row**2+row*col+3*col)%5],'porcelain',4,2,2)
+    # Shower head with rubber nozzles, diverter, and tub spout.
+    x = 5560
+    forward = (0,0,-1)
+    lathe(kit,(x,1980,-2578),forward,[(0,39),(5,40),(11,32),(14,17),(15,12),
+          (146,12),(150,11)],NICKEL,'chrome')
+    axis = unit((0,-1,-.56))
+    head = (x,1980,-2718)
+    lathe(kit,head,axis,[(-6,12),(12,16),(21,20),(34,56),(44,62),(49,62),(51,58)],
+          NICKEL,'chrome',32)
+    lathe(kit,head,axis,[(51,54),(54,54)],'565755')
+    for r,count in [(17,8),(42,16)]:
+        for j in range(count):
+            a = tau*j/count
+            offset = add(add(head,X,r*cos(a)),cross(axis, X),r*sin(a))
+            lathe(kit,offset,axis,[(54,3),(58,2)],'d8d7cd',count=6)
+    lathe(kit,(x,1070,-2577),forward,[(0,76),(6,76),(11,67),(13,45),
+          (16,31),(44,26),(46,23)],NICKEL,'chrome',28)
+    lathe(kit,(x,1070,-2625),forward,[(0,23),(11,27),(14,24)],STEEL,'chrome')
+    box((x,1025,-2632),(16,113,13),NICKEL,'chrome',8,2,4)
+    lathe(kit,(x,678,-2577),forward,[(0,42),(12,40),(26,33),(142,22),(154,19)],
+          NICKEL,'chrome')
+    lathe(kit,(x,637,-2710),Y,[(0,16),(6,17),(23,15)],NICKEL,'chrome')
+    lathe(kit,(x,697,-2701),Y,[(0,6),(11,6),(14,10),(18,10)],NICKEL,'chrome')
+
+    # Wall-mounted shelf, bottles with caps, and paired corner supports.
+    box((6180,1217,-2647),(338,13,138),'484944','satin',8,1,2)
+    for x in (6038,6322):
+        box((x,1204,-2585),(21,53,16),NICKEL,'chrome',5,2,1)
+    for i, (tint,h,r) in enumerate((('254b45',179,33),('b8a278',160,31),('8f6748',117,28))):
+        base = (6080+i*93,1224,-2647)
+        lathe(kit,base,Y,[(0,r-4),(4,r),(h-19,r),(h-12,r-4),(h,13)],tint)
+        lathe(kit,base,Y,[(27,r+.5),(h-53,r+.5)],'eae5d5')
+        lathe(kit,base,Y,[(h-2,15),(h+16,15)],'242826')
+
+
 def build(Kit, lighting):
     curtain = Kit('Bath | Linen curtain and rings', lighting=lighting)
     shower(curtain)
@@ -154,4 +219,6 @@ def build(Kit, lighting):
     lathe(rail, (5855, 1410, -4660), X,
           [(0, 8), (2, 10), (458, 10), (460, 8)], NICKEL, 'chrome')
     towel(rail, (6082, 1410, -4660), 266, 461, 'dfd7cb', 3)
-    return [curtain, rail]
+    alcove = Kit('Bath | Tub and shower', lighting=lighting)
+    bath(alcove)
+    return [curtain, rail, alcove]

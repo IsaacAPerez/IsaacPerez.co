@@ -82,6 +82,7 @@
   const leaf = config.entranceDoor;
   const doors = window.RoomDoors.create(leaf, walk.canSwing);
   const hinged = [], slider = [];
+  let motion, movingParts = false;
   let closetMirror, panel, doorCue = '';
   const portrait = () => window.matchMedia('(orientation: portrait)').matches;
   let loaded = false, meshes = [], triangleCount = 0, nearId = null;
@@ -94,12 +95,15 @@
   const lightingPresets = { day: { daylight: 1, lamps: 1, bathroom: 1, warmth: .35 },
     warm: { daylight: .22, lamps: .75, bathroom: .7, warmth: .9 },
     night: { daylight: .015, lamps: .15, bathroom: .08, warmth: 1 } };
-  const lighting = { ...lightingPresets.day, preset: 'day' };
+  const lighting = { ...lightingPresets.day, preset: 'auto' };
+  let adaptation=1;
   function setLighting(values, preset = null) {
     for (const key of ['daylight', 'lamps', 'bathroom', 'warmth']) {
       if (Number.isFinite(values[key])) lighting[key] = Math.max(0, Math.min(1, values[key]));
     }
     lighting.preset = preset;
+    if (preset) motion?.atmosphere.reset();
+    if (preset === 'auto') motion?.atmosphere.refresh();
     sceneRevision++; emit('lighting:state', { ...lighting }); invalidate();
   }
   function lightGroup(name) { return /bathroom|vanity|^Bath [|]/i.test(name) ? 'bathroom' : /window|daylight key/i.test(name) ? 'daylight' : 'lamps'; }
@@ -164,11 +168,14 @@
       layout(location=6) in vec3 aIrradiance;
       uniform mat4 uModel, uViewProjection, uActor;
       uniform mat3 uNormal;
-      uniform float uHandedness;
+      uniform float uHandedness, uCurtain;
+      uniform vec2 uBreeze;
+      uniform vec4 uSun;
+      uniform highp int uSurfaceMode;
       uniform bool uCat;
       uniform vec4 uCatFeet[4], uCatSteps[4];
       uniform vec3 uCatMotion, uCatPose;
-      out vec3 vNormal, vWorld, vIrradiance;
+      out vec3 vNormal, vWorld, vIrradiance, vLocal;
       out vec2 vUV, vUV1;
       out vec4 vTangent;
       out vec4 vColor;
@@ -215,6 +222,11 @@
       void main() {
         vec3 point = (uModel * vec4(aPosition, 1.0)).xyz;
         vec3 normal = normalize(uNormal * aNormal), tangent = normalize(mat3(uModel) * aTangent.xyz);
+        ${window.RoomBathMotion?.vertexGLSL || ''}
+        if (uSurfaceMode == 52 && point.y > 1.75 && point.x < 3.) {
+          float sway = uBreeze.y * (.0034 * sin(uBreeze.x*2.17+point.y*6.) + .002 * sin(uBreeze.x*3.42+point.x*8.));
+          point.xz += vec2(sway,.47*sway);
+        }
         if (uCat) {
           vec3 moved = deformCat(point);
           vec3 t = normalize(cross(normal, abs(normal.y) < 0.9 ? vec3(0,1,0) : vec3(1,0,0)));
@@ -226,13 +238,21 @@
         }
         vNormal = normal; vIrradiance = aIrradiance;
         vUV = aUV; vUV1 = aUV1; vColor = aColor;
+        // Anchor close surface detail to the picked mesh while it rotates.
+        vLocal = aPosition;
+        if (uSurfaceMode == 54) {
+          float t = uBreeze.x * .46 * aNormal.y + aNormal.x;
+          point.yz -= (point.x-.02) * uSun.xy;
+          point += vec3(.091*sin(t),.029*cos(t*1.4),.04*sin(t*1.6));
+          gl_PointSize = 1.8 + .9*aNormal.y;
+        }
         vWorld = point;
         vTangent = vec4(tangent, aTangent.w * uHandedness);
         gl_Position = uViewProjection * vec4(vWorld, 1.0);
       }`));
     gl.attachShader(program, shader(gl.FRAGMENT_SHADER, `#version 300 es
       precision highp float;
-      in vec3 vNormal, vWorld, vIrradiance;
+      in vec3 vNormal, vWorld, vIrradiance, vLocal;
       in vec2 vUV, vUV1;
       in vec4 vColor, vTangent;
       uniform vec4 uBase;
@@ -256,7 +276,8 @@
       uniform samplerCube uShadowCube;
       uniform bool uClipEnabled;
       uniform vec4 uClipPlane, uDisplayBounds;
-      uniform int uSurfaceMode;
+      uniform highp int uSurfaceMode;
+      uniform float uTime, uInspection, uChairTravel;
       uniform sampler2D uSurfaceTexture;
       uniform mat4 uSurfaceProjection;
       uniform vec2 uShadowPlanes;
@@ -335,6 +356,7 @@
         return 1. + .062*weight*bands + .036*sin(across*.29);
       }
       ${window.RoomBath.glsl}
+      ${window.ROOM_AIR_GLSL}
       vec3 studioLight(vec3 original, vec3 n) {
         vec2 plan = vec2(vWorld.x, -vWorld.z);
         if (uSurfaceMode == 27 || uSurfaceMode == 21) {
@@ -393,6 +415,7 @@
           // floor illumination and a moving contact shadow in hinge space.
           float weight = smoothstep(3.40,3.55,plan.x) * (1.-smoothstep(1.33,1.64,plan.y));
           vec2 samplePoint = vec2(mix(plan.x,3.4,weight),plan.y);
+          samplePoint.y += uChairTravel*(1.-smoothstep(.38,.68,length(plan-vec2(2.96,3.06-uChairTravel))));
           vec3 light = studioUV(samplePoint/vec2(4.,4.2), vec4(1120,8,916,962));
           vec2 d = uPlanDoor.xy-vWorld.xz;
           float along = clamp(dot(d,uPlanDoor.zw),0.,.835);
@@ -408,8 +431,6 @@
           float falloff = smoothstep(.12,1.95,vWorld.y);
           return vec3(.61,.54,.47)*(.56+.44*falloff)*(.77+.23*smoothstep(2.55,3.52,plan.y));
         }
-        if (uSurfaceMode == 38 && vWorld.z > -3.10)
-          return vec3(.4,.359,.312) * (.55+.45*smoothstep(.0,.53,vWorld.y));
         if (uSurfaceMode == 8 && n.y < -.7) return studioUV(vec2(vWorld.x,4.2+vWorld.z)/vec2(4.,4.2), vec4(1058,1320,675,710));
         if (uSurfaceMode == 9 && n.y > .7 && vWorld.y > .779)
           return studioUV((plan-vec2(1.735,3.505))/vec2(.4,.59), vec4(742,1350,300,442));
@@ -469,12 +490,26 @@
       }
       void main() {
         if (uClipEnabled && dot(uClipPlane, vec4(vWorld, 1.0)) < 0.002) discard;
+        if (uSurfaceMode == 54) {
+          float falloff = 1.-smoothstep(.02,.25,r2(gl_PointCoord-.5));
+          float edge = smoothstep(.55,.94,vWorld.y) * (1.-smoothstep(2.,2.3,vWorld.x));
+          outColor = vec4(uBase.rgb, uBase.a * uSun.w * uRoomLight.x * falloff * edge);
+          return;
+        }
         // Capture textures already contain the display-referred room result.
         // Return them directly, avoiding a second lighting/exposure/gamma pass.
         if (uSurfaceMode == 1) {
           vec4 projected = uSurfaceProjection * vec4(vWorld, 1.0);
           vec2 coords = projected.xy / max(projected.w, 0.00001) * 0.5 + 0.5;
-          outColor = vec4(texture(uSurfaceTexture, clamp(coords, 0.0, 1.0)).rgb * vec3(0.975, 0.982, 0.985), 1.0);
+          vec3 reflected = texture(uSurfaceTexture, clamp(coords, 0.0, 1.0)).rgb;
+          vec2 glass = vWorld.zy;
+          vec2 wipe = texture(uInteriorTexture,glass*.83).gb-.5;
+          vec2 ridge = glass-vec2(-2.17,1.32);
+          float fingerprint = exp(-r2(ridge*vec2(88.,57.))) * (.55+.45*sin(length(ridge)*928.));
+          float haze = .006+.015*wipe.x+.021*fingerprint+.009*wipe.y;
+          reflected = mix(reflected,vec3(.86,.83,.75),max(.0,haze));
+          outColor = vec4(reflected * vec3(.971,.985,.981) * (1.-.67*uInspection), 1.);
+
           return;
         }
         if (uSurfaceMode == 2) {
@@ -482,7 +517,7 @@
           vec3 front = normalize(uCamera-vWorld);
           vec3 glare = studioReflection(reflect(-front,normalize(vNormal)),.19);
           vec3 display = texture(uSurfaceTexture, clamp(coords, 0.0, 1.0)).rgb;
-          outColor = vec4(display * .92 + .016 + glare * .027, 1.0);
+          outColor = vec4((display * .92 + .016 + glare * .027) * (1.-.62*uInspection), 1.0);
           return;
         }
         vec4 base = uBase * vColor;
@@ -495,6 +530,15 @@
         vec3 n = (uSurfaceMode == 6 || uSurfaceMode == 15 || uSurfaceMode == 3) ? geo : mappedNormal(geo);
         vec3 v = normalize(uCamera - vWorld), emission = uEmissive;
         if ((uMapMask & 8) != 0) emission *= linearColor(texture(uEmissiveTexture, uv(3)).rgb);
+        if (uSurfaceMode == 51 && geo.z>.85) {
+          vec2 page=(vWorld.xy-vec2(.545,1.411))/vec2(1.065,.901);
+          base.rgb=linearColor(texture(uTexture,page).rgb)*1.2;
+        }
+        if (uSurfaceMode == 53) {
+          vec3 vista = horizon(-v);
+          outColor = vec4(pow(AgXToneMapping(vista * vec3(1.65,1.39,1.25)),vec3(.48)) * (1.-.61*uInspection),1.);
+          return;
+        }
         if (uSurfaceMode == 14) {
           float rim = length(vWorld.xy - vec2(3.83, .992+uDeskHeight))/.266;
           emission *= vec3(1.67,.97,.56) * (1.18-.48*rim*rim);
@@ -502,6 +546,7 @@
         float roughness = uRoughness, metallic = uMetallic;
         if ((uMapMask & 4) != 0) { vec4 mr = texture(uMRTexture, uv(2)); roughness *= mr.g; metallic *= mr.b; }
         roughness = clamp(roughness, 0.075, 1.0); metallic = clamp(metallic, 0.0, 1.0);
+        ${window.RoomBathMotion?.fragmentGLSL || ''}
         if (uSurfaceMode == 5) roughness = .76;
         int finish = (uSurfaceMode == 6 || (uSurfaceMode == 21 && n.y>.9 && vWorld.y<.002)) ? 1 : (uSurfaceMode == 4 || uSurfaceMode == 27) ? 2 :
           uSurfaceMode == 8 ? 3 : uSurfaceMode == 15 ? 4 : uSurfaceMode == 3 ? 5 : uSurfaceMode == 7 ? 6 : 0;
@@ -509,7 +554,7 @@
           vec3 pigment = base.rgb;
           interiorFinish(finish, vWorld - vec3(0., finish == 5 ? uDeskHeight : 0., 0.), pigment, n, roughness);
           base.rgb = pigment;
-        } else if (uSurfaceMode >= 34) {
+        } else if (uSurfaceMode >= 34 && uSurfaceMode < 50) {
           vec3 pigment = base.rgb;
           bathFinish(uSurfaceMode,vWorld,pigment,n,roughness,emission);
           base.rgb = pigment;
@@ -530,7 +575,7 @@
           base.rgb = vec3(.73,.79,.83);
         }
         float ao = (uMapMask & 16) != 0 ? mix(1.0, texture(uOcclusionTexture, uv(4)).r, uOcclusionStrength) : 1.0;
-        vec2 floorUV = (vWorld.xz - vec2(-0.2, -5.0)) / vec2(7.6, 5.4);
+        vec2 floorUV = (vWorld.xz - vec2(-0.2, -5.0+uChairTravel*(1.-smoothstep(.36,.61,length(vWorld.xz-vec2(2.96,-3.06+uChairTravel)))))) / vec2(7.6, 5.4);
         float contact = mix(1.0, texture(uContactTexture, floorUV).r,
           exp(-max(vWorld.y, 0.0) * 12.0) * smoothstep(0.3, 0.95, n.y));
         for (int actor = 0; actor < 2; actor++) {
@@ -553,6 +598,7 @@
           baked = encoded.rgb * encoded.rgb * encoded.a * uBakedRange;
         }
         if (uSurfaceMode >= 3) baked = studioLight(baked, n);
+        if (uSurfaceMode == 51) baked = vec3(.79,.71,.66)*(.81+.24*(vWorld.y-1.41));
         if (uSurfaceMode == 16) {
           float slat = .5+.5*cos((vWorld.z + .987)*86.);
           baked = vec3(1.03,1.07,1.11) * (.76+.36*slat) * (.9+.14*n.z);
@@ -611,6 +657,17 @@
           roughness = clamp(roughness - .09 + fleck.y * .23,.27,.96);
           n = normalize(n + vec3(fleck.xy,fleck.x * -.5)*(.26*grainScale));
         }
+        if (uSurfaceMode == 50) {
+          // Fine pores and a subdued grain on the actual held material.
+          // Texture derivatives filter the weave as it turns edge-on.
+          vec2 st = vec2(vLocal.x+.54*vLocal.z,vLocal.y-.68*vLocal.z);
+          vec3 grain = texture(uInteriorTexture,st*vec2(3.1,4.7)).rgb-.5;
+          float textile = smoothstep(.54,.91,roughness);
+          float tooth = mix(grain.b*.23,grain.g*.56,textile);
+          base.rgb *= 1.+tooth;
+          roughness = clamp(roughness+.115*grain.g,.095,1.);
+          n = normalize(n + vec3(grain.bg,grain.r)*mix(.042,.147,textile));
+        }
         if (uSurfaceMode == 26) {
           // A softer clear coat on the moulded rim and the wheel hubs.
           roughness *= .8;
@@ -642,7 +699,12 @@
           float grazing = pow(1.-clamp(dot(v,n),0.,1.),3.);
           vec2 fuzz = texture(uInteriorTexture,(vWorld.xy+vWorld.z*vec2(.33,.91))*5.).gb-.5;
           base.rgb *= 1.+fuzz.x*.46;
-          baked *= .96+grazing*.33;
+          vec2 st = abs(n.y)>.6 ? vWorld.xz : vec2(vWorld.x+vWorld.z,vWorld.y);
+          float threads = sin(1430.*st.x+3.*fuzz.y)*sin(1800.*st.y);
+          float relief = 1.-smoothstep(.00055,.0028,length(fwidth(st)));
+          base.rgb *= 1.+.18*relief*threads;
+          n=normalize(n+.10*vec3(fuzz.xy,fuzz.x)*(.35+.65*relief));
+          baked *= .96+grazing*.44;
           base.rgb += (.009+.02*grazing)*grazing;
         }
         if (uSurfaceMode == 28 || uSurfaceMode == 29) {
@@ -698,7 +760,7 @@
         vec3 reflected = reflect(-v, n);
         vec3 environment = mix(vec3(0.11,0.085,0.065), vec3(0.38,0.36,0.32), reflected.y * 0.5 + 0.5)
           + vec3(0.16,0.22,0.29) * max(-reflected.x, 0.0) * windowReach;
-        if (uSurfaceMode == 38 || uSurfaceMode == 39) {
+        if (uSurfaceMode == 38 || uSurfaceMode == 39 || uSurfaceMode == 43) {
           environment = bathReflection(vWorld,reflected,roughness);
         } else if (vWorld.x < 4.0 && vWorld.z >= -4.2 && vWorld.z <= 0.) {
           vec3 probe = studioReflection(reflected,roughness);
@@ -721,6 +783,18 @@
           color = directSpecular + base.rgb * (1.0 - metallic) * baked * ambientLevel * ambientTint * mix(1.0, contact, .25)
             + environment * fresnel(nv, f0) * (1.0 - roughness * .55) * ambientLevel + emission;
         }
+        if (uSurfaceMode != 50 && vWorld.x < 4.2) {
+          color = practicals(color,vWorld);
+          float flux = beam(vWorld,n) * uRoomLight.x;
+          vec3 sun = mix(vec3(1.,.87,.69),vec3(1.,.58,.27),uRoomLight.w);
+          color += (base.rgb*(1.-metallic)*2.9 + .025*environment)*sun*flux*contact;
+          if (uSurfaceMode == 19 || uSurfaceMode == 32) {
+            float rim=pow(1.-nv,3.);
+            float smudge=texture(uInteriorTexture,vWorld.xy*1.7).b-.5;
+            color += environment*(.098+.44*rim+smudge*.15)*ambientLevel;
+            base.a+=.03*rim;
+          }
+        }
         // Approximate the long reflection of the two bedside practicals
         // on the planks. Intersect the view ray with each virtual light's
         // depth, broadening the reflection with the local board roughness.
@@ -738,12 +812,12 @@
             * exp(-max(0.,along)*1.95) * (1. - smoothstep(.4,1.68,along*slope));
           vec2 toLamp = vec2(1.92,-3.91) - vWorld.xz - direction * (.82/slope);
           float shade = exp(-dot(toLamp,toLamp)*4.);
-          color += vec3(1.,.67,.39) * (bar*1.25+shade*.26) * uRoomLight.y
+          color += vec3(1.,.67,.39) * (bar*1.25*uFixtures.w+shade*.26*uFixtures.x) * uRoomLight.y
             * (1. - smoothstep(.24,.5,roughness)) * smoothstep(.023,.49,baked.g);
         }
         if (uSurfaceMode == 6) {
           // Catch the diffuse penumbra beneath the chair.
-          vec2 offset = (vWorld.xz-vec2(2.96,-3.06))*vec2(2.84,2.59);
+          vec2 offset = (vWorld.xz-vec2(2.96,-3.06+uChairTravel))*vec2(2.84,2.59);
           color *= 1.-.27*exp(-dot(offset,offset));
         }
         // The softbox warms the ceiling. Grazing light from the floor bar
@@ -751,17 +825,17 @@
         // the black panel as it rises with the desktop.
         if (uSurfaceMode == 8) {
           vec2 offset = (vWorld.xz-vec2(3.55,-3.6))*vec2(.88,1.14);
-          color += vec3(.34,.145,.053)*exp(-dot(offset,offset))*uRoomLight.y;
+          color += vec3(.34,.145,.053)*exp(-dot(offset,offset))*uRoomLight.y*uFixtures.z;
         }
         if (uSurfaceMode == 4 || uSurfaceMode == 27) {
           vec3 offset = vWorld-vec3(3.979,clamp(vWorld.y,.22,1.56),-3.976);
-          color += base.rgb * vec3(.16,.088,.035)*uRoomLight.y*max(0.,dot(-offset,n))
+          color += base.rgb * vec3(.16,.088,.035)*uRoomLight.y*uFixtures.w*max(0.,dot(-offset,n))
             / pow(.031+dot(offset,offset),1.5);
         }
         if (uSurfaceMode == 5 || uSurfaceMode == 7) {
           float mask = 1.-smoothstep(.44,.69,abs(vWorld.x-3.));
           float rise = abs(vWorld.y-uDeskHeight-.34);
-          color += vec3(.01,.008,.035)*mask*(1.-smoothstep(.08,.34,rise));
+          color += vec3(.018,.017,.054)*mask*(1.-smoothstep(.08,.34,rise));
         }
         if (uSurfaceMode == 5) {
           // The source mesh omitted slots hidden by the raised display.
@@ -780,7 +854,14 @@
         }
         // The diffuse map already includes the warm practical lights.
         if (uUnlit) color = base.rgb + emission;
-        // Fixed filmic exposure: protect luminous fixtures without dimming the room.
+        if (uSurfaceMode == 50) {
+          vec3 studio = base.rgb * (.44 + .98*max(0.,dot(n,normalize(vec3(-.5,.8,.5)))) + .33*nv)
+            + environment * fresnel(nv, f0) * .55 + emission;
+          vec3 rim = vec3(.105,.12,.14) * pow(1.-nv,3.) * (.38+roughness);
+          color = mix(color, studio+rim, uInspection);
+        } else color *= 1. - .94*uInspection;
+        // Smooth adaptation to the brightest local source, before the film curve.
+        color *= uAdapt;
         color = AgXToneMapping(color * vec3(1.49,1.11,.85));
         // Match the contrast of the Studio.blend preview.
         color = pow(max(color,vec3(0.)), vec3(1.15));
@@ -800,7 +881,7 @@
       'LightPosition', 'LightColor', 'LightDirection', 'LightCones', 'ShadowIndex', 'ShadowCube', 'ShadowPlanes',
       'Actor', 'Cat', 'CatFeet', 'CatSteps', 'CatMotion', 'CatPose', 'CatShadow', 'CatPaws', 'CatSupport', 'RoomLight',
       'StudioTexture', 'ReturnsTexture', 'InteriorTexture', 'ReflectionTexture', 'StudioRanges', 'DeskHeight', 'PlanDoor',
-      'BakedMode', 'BakedTexture', 'BakedRange', 'ClipEnabled', 'ClipPlane', 'DisplayBounds', 'SurfaceMode', 'SurfaceTexture', 'SurfaceProjection']
+      'BakedMode', 'BakedTexture', 'BakedRange', 'ClipEnabled', 'ClipPlane', 'DisplayBounds', 'SurfaceMode', 'SurfaceTexture', 'SurfaceProjection','Inspection','Time','Curtain','Cabinet','ChairTravel','Breeze','Sun','Fixtures','Adapt']
       .map(name => [name, gl.getUniformLocation(program, 'u' + name)]));
     gl.useProgram(program);
     depthProgram = gl.createProgram();
@@ -1040,8 +1121,12 @@
       if (config.bathUrl && name === 'Plants') window.RoomBath.keepPlants(index, position.data, model);
       const normal = attrs.NORMAL === undefined ? generatedNormals(position.data, index && index.data) : accessor(json, binary, attrs.NORMAL).data;
       const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+      const buffers = new Map(), sizes = [];
+      let element;
       function attribute(location, data, components) {
         const buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        buffers.set(location, buffer);
+        sizes[location] = components;
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
         gl.enableVertexAttribArray(location); gl.vertexAttribPointer(location, components, gl.FLOAT, false, 0, 0);
       }
@@ -1072,6 +1157,7 @@
         if (!constructors[index.componentType]) throw new Error('Unsupported triangle index format.');
         const buffer = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffer);
         gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new constructors[index.componentType](index.data), gl.STATIC_DRAW);
+        element = buffer;
         indexType = index.componentType;
       }
       const center = [0, 0, 0];
@@ -1089,8 +1175,9 @@
       }
       const finish = url === config.bathUrl && window.RoomBath.finishes[materialDefinitions[primitive.material].name];
       const fillMode = finish || studioSurfaces.get(name) || (/wall|return|soffit|lintel/i.test(name) ? 27 : 0);
-      imported.push({ name, fillMode, bounds: worldBounds, originalBounds: { min: worldBounds.min.slice(), max: worldBounds.max.slice() },
-        originalModel: new Float32Array(model), vao, material, model, normal: normalMatrix(model), indexType, count, hasTangent: attrs.TANGENT !== undefined, center: transformPoint(model, center),
+      imported.push({ name, fillMode, materialName: materialDefinitions[primitive.material]?.name,
+        geometry: anatomy ? null : { position: new Float32Array(position.data), index: index ? new Uint32Array(index.data) : null, buffers, sizes, element }, bounds: worldBounds, originalBounds: { min: worldBounds.min.slice(), max: worldBounds.max.slice() },
+        originalModel: new Float32Array(model), vao, material, model: model.slice(), normal: normalMatrix(model), indexType, count, hasTangent: attrs.TANGENT !== undefined, center: transformPoint(model, center),
         cullRadius: Math.hypot(worldBounds.max[0] - worldBounds.min[0], worldBounds.max[1] - worldBounds.min[1],
           worldBounds.max[2] - worldBounds.min[2]) * .5,
         mirrored: model[0] * (model[5] * model[10] - model[6] * model[9]) - model[4] * (model[1] * model[10] - model[2] * model[9]) + model[8] * (model[1] * model[6] - model[2] * model[5]) < 0 });
@@ -1239,6 +1326,10 @@
     lights = lights.slice(0, MAX_LIGHTS).map(light => ({ ...light,
       fill: /Bedroom ceiling soft fill/i.test(light.name) ? 0.8 : 1 }));
     initializeRuntimeSurfaces();
+    motion = window.createSceneMotion({ gl, meshes, camera, desk, doors, config, canvas, multiply, identity, nodeMatrix,
+      normalMatrix, transformPoint, rotationY, viewExtent, sit, toggleDoor, canSwing: walk.canSwing, seated: () => walk.seated, lighting,
+      invalidate() { sceneRevision++; invalidate(); }
+    });
     if (catPlay) ballMesh = makeBallMesh();
     buildContactTexture(); buildShadowCube();
     gl.bindVertexArray(null);
@@ -1402,6 +1493,7 @@
   }
   function toggleDoor(id) {
     if (inputBlocked() || !slider.length || !hinged.length || !['door', 'mirror'].includes(id)) return false;
+    motion.furniture?.resetDrawers?.();
     if (!doors.toggle(id)) return goTo('closet');
     if (id === 'door') stopInput();
     stepDoors(0);
@@ -1513,7 +1605,7 @@
       gl.uniformMatrix4fv(depthUniforms.view, false, multiply(perspective, view));
       for (const mesh of meshes) {
         // Transparent display cases and luminous bulbs must not become opaque occluders.
-        if (mesh.mirror || mesh.screen || mesh.material.blend || mesh.material.unlit || mesh.material.base[3] < 0.5) continue;
+        if (mesh.hidden || mesh.fillMode === 50 || mesh.mirror || mesh.screen || mesh.material.blend || mesh.material.unlit || mesh.material.base[3] < 0.5) continue;
         gl.bindVertexArray(mesh.vao); gl.uniformMatrix4fv(depthUniforms.model, false, mesh.model);
         if (mesh.indexType) gl.drawElements(gl.TRIANGLES, mesh.count, mesh.indexType, 0); else gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
       }
@@ -1553,7 +1645,7 @@
     // shelf of tiny figures never hides its own target.
     const blocker = /^(north wall|south wall|bathroom .*wall|bathroom open door|east closet .*return|closet side wall|closet back wall|closet mirror panel|entrance open door|bed black platform|queen mattress.*|olive duvet.*|grey quilt.*|70 inch oak standing desk|desk collectible shelf|bedroom ceiling)$/i;
     for (const mesh of meshes) {
-      if (ignored.has(mesh.name) || !blocker.test(mesh.name) || mesh.material.blend) continue;
+      if (mesh.hidden || ignored.has(mesh.name) || !blocker.test(mesh.name) || mesh.material.blend) continue;
       if (point.every((value, i) => value >= mesh.bounds.min[i] - .01 && value <= mesh.bounds.max[i] + .01)) continue;
       const hit = rayBox(origin, point, mesh.bounds.min, mesh.bounds.max);
       if (hit !== null && hit > .002 && hit < .965) return { visible: false, reason: 'An object is between you and the subject.' };
@@ -1588,6 +1680,11 @@
     if (!context) throw new Error('The browser could not prepare the room image.');
     context.putImageData(new ImageData(upright, width, height), 0, 0);
     return result;
+  }
+  function stand() {
+    if (!walk.stand(motionPreference.matches)) return false;
+    updateProximity(); invalidate();
+    return true;
   }
   function updateProximity(force = false) {
     // Two walls can be within reach of the same spot. Offer controls only
@@ -1626,6 +1723,8 @@
         emit('room:doors', { door, mirror, blocked, ...state });
       }
     }
+    entrance.classList.toggle('seated', !!walk.seated);
+    document.getElementById('stand-up').hidden = !walk.seated;
     if (force || nearest !== nearId) { nearId = nearest; emit('room:proximity', { id: nearId }); }
   }
   function goTo(id) {
@@ -1680,6 +1779,16 @@
     gl.uniformMatrix4fv(uniforms.ViewProjection, false, viewProjection); gl.uniform3fv(uniforms.Camera, eye);
     gl.uniform1i(uniforms.ClipEnabled, !!clipPlane);
     if (clipPlane) gl.uniform4fv(uniforms.ClipPlane, clipPlane);
+    const air=motion.atmosphere.state();
+    gl.uniform4f(uniforms.Sun,air.slope,air.drift,air.blinds,air.window);
+    gl.uniform2f(uniforms.Breeze,air.phase,Math.max(air.window,air.fan));
+    gl.uniform4f(uniforms.Fixtures,air.bedside,air.shelf,air.panel,air.corner);
+    gl.uniform1f(uniforms.Adapt,adaptation);
+    gl.uniform1f(uniforms.Cabinet, motion?.bath?.state().cabinet || 0);
+    gl.uniform1f(uniforms.ChairTravel, motion?.furniture?.travel?.() || 0);
+    gl.uniform1f(uniforms.Curtain, motion?.bath?.state().curtain || 0);
+    gl.uniform1f(uniforms.Time, motionPreference.matches ? 0 : (performance.now() / 1000) % 3600);
+    gl.uniform1f(uniforms.Inspection, capture ? 0 : window.RoomInspection?.fade || 0);
     gl.uniform1i(uniforms.LightCount, lights.length);
     gl.uniform4fv(uniforms.LightPosition, new Float32Array(lights.flatMap(light => [...light.position, light.range])));
     gl.uniform4fv(uniforms.LightColor, new Float32Array(lights.flatMap(light => {
@@ -1699,7 +1808,7 @@
     gl.bindTexture(gl.TEXTURE_2D, reflection.texture);
     gl.uniform2f(uniforms.StudioRanges, studio.range, reflection.range);
     gl.uniform1f(uniforms.DeskHeight, desk.height);
-    gl.uniform4f(uniforms.RoomLight, lighting.daylight, lighting.lamps, lighting.bathroom, lighting.warmth);
+    gl.uniform4f(uniforms.RoomLight, lighting.daylight, lighting.lamps, lighting.bathroom*air.vanity, lighting.warmth);
     gl.uniform4fv(uniforms.LightDirection, new Float32Array(lights.flatMap(light => [...light.direction, light.type])));
     gl.uniform2fv(uniforms.LightCones, new Float32Array(lights.flatMap(light => light.cones)));
     ['Texture', 'NormalTexture', 'MRTexture', 'EmissiveTexture', 'OcclusionTexture', 'ContactTexture', 'ShadowCube', 'SurfaceTexture']
@@ -1712,7 +1821,7 @@
     const distance = mesh => mesh.cat ? Math.hypot(mesh.cat.pose.x - eye[0], mesh.cat.pose.z - eye[2])
       : Math.hypot(mesh.center[0] - eye[0], mesh.center[1] - eye[1], mesh.center[2] - eye[2]);
     const frustum = runtimeMath.frustumPlanes(viewProjection);
-    const visible = meshes.filter(mesh => !(capture && mesh.mirror)
+    const visible = meshes.filter(mesh => !mesh.hidden && !(capture && mesh.mirror)
       && runtimeMath.sphereVisible(mesh.bounds, frustum, mesh.cullRadius)).concat(catMeshes);
     if (ballMesh && catPlay && catPlay.state.ball && catPlay.state.ball.visible) {
       const ball = catPlay.state.ball;
@@ -1744,7 +1853,7 @@
       gl.bindVertexArray(mesh.vao);
       gl.uniformMatrix4fv(uniforms.Model, false, mesh.model); gl.uniformMatrix3fv(uniforms.Normal, false, mesh.normal);
       gl.uniform4fv(uniforms.Base, m.base);
-      gl.uniform3fv(uniforms.Emissive, lampTint(m.emissive).map(value => value * lighting[lightGroup(mesh.name)]));
+      gl.uniform3fv(uniforms.Emissive, lampTint(m.emissive).map(value => value * lighting[lightGroup(mesh.name)] * (air[mesh.switch] ?? 1)));
       gl.uniform1i(uniforms.Unlit, !!m.unlit); gl.uniform1f(uniforms.AlphaCutoff, m.cutoff);
       gl.uniform1f(uniforms.Handedness, mesh.mirrored ? -1 : 1); gl.uniform1i(uniforms.HasTangent, mesh.hasTangent);
       gl.uniform1f(uniforms.Roughness, m.roughness); gl.uniform1f(uniforms.Metallic, m.metallic);
@@ -1758,7 +1867,7 @@
       if (mirror) gl.uniformMatrix4fv(uniforms.SurfaceProjection, false, mirror.viewProjection);
       if (screen) gl.uniform4f(uniforms.DisplayBounds, mesh.bounds.min[0], mesh.bounds.min[1],
         mesh.bounds.max[0] - mesh.bounds.min[0], mesh.bounds.max[1] - mesh.bounds.min[1]);
-      if (mesh.indexType) gl.drawElements(gl.TRIANGLES, mesh.count, mesh.indexType, 0);
+      if (mesh.indexType) gl.drawElements(mesh.fillMode === 54 ? gl.POINTS : gl.TRIANGLES, mesh.count, mesh.indexType, 0);
       else gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
     }
     gl.disable(gl.BLEND); gl.depthMask(true);
@@ -1810,7 +1919,7 @@
     const useLens = lens && lens.begin(width, height);
     gl.depthMask(true); gl.clearColor(0.075, 0.081, 0.09, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     drawPass(mainVP, eye, catData);
-    if (useLens) lens.finish(perspective);
+    if (useLens) lens.finish(perspective, window.RoomInspection?.fade || 0);
     renderedFrames++;
   }
   function frame(time) {
@@ -1832,6 +1941,19 @@
       if (walk.step(dt, motionPreference.matches)) { dirty = true; updateProximity(); }
       stepDesk(dt);
       if (doors.moving && !sceneSuspended()) stepDoors(dt);
+      const wasMoving = movingParts;
+      movingParts = motion.step(dt,motionPreference.matches);
+      // Redraw the six shadow faces once when furniture comes to rest.
+      if (motion.refreshShadows) shadowDirty=true;
+      const lit=motion.atmosphere.lights;
+      const bathWeight=Math.max(0,Math.min(1,(camera.x-4.1)/1.3));
+      const roomLevel=lighting.daylight*.63+lighting.lamps*.0925*(lit.bedside+lit.shelf+lit.panel+lit.corner);
+      const adaptationTarget=1.04+.43*(1-roomLevel)*(1-bathWeight)+bathWeight*(.40-.46*lighting.bathroom*lit.vanity);
+      if (Math.abs(adaptationTarget-adaptation)>.002) {
+        adaptation+= (adaptationTarget-adaptation)*(motionPreference.matches?1:1-Math.exp(-dt*4.6));
+        movingParts=true;
+      }
+      if (movingParts || wasMoving) { dirty = true; sceneRevision++; }
     }
     let catChanged = false;
     for (const cat of cats) {
@@ -1840,12 +1962,37 @@
     if (catChanged) { dirty = true; sceneRevision++; updateProximity(); }
     if (catPlay && catPlay.step(dt)) { dirty = true; sceneRevision++; }
     if (dirty || pendingMirror) { render(); dirty = false; }
-    if (walk.active() || (catPlay && catPlay.active) || cats.some(cat => cat.controller.active) || (!sceneSuspended() && (desk.moving || doors.moving || pendingMirror))) frameId = requestAnimationFrame(frame);
+    if (movingParts || walk.active() || (catPlay && catPlay.active) || cats.some(cat => cat.controller.active) || (!sceneSuspended() && (desk.moving || doors.moving || pendingMirror))) frameId = requestAnimationFrame(frame);
     else { lastTime = 0; nextFrameTime = 0; }
   }
   function invalidate() {
     dirty = true;
     if (!frameId && !document.hidden && !destroyed) frameId = requestAnimationFrame(frame);
+  }
+  function sit(id) {
+    if (!walk.sit?.(id, motionPreference.matches)) return false;
+    motion.furniture?.resetChair?.();
+    if (id === 'chair') setDeskHeight(desk.min);
+    updateProximity(true); invalidate();
+    return true;
+  }
+  function interaction(origin, direction) {
+    const end = direction.map((d, i) => origin[i] + 5 * d);
+    const door = slider.length && window.RoomDoors.pick(origin, end, leaf, hinged, panel.bounds, rayBox);
+    let best = door ? Math.hypot(...door.point.map((x,i) => x - origin[i])) / 5 : 1;
+    let action;
+    const targets = motion.targets();
+    targets.push({ min: [.08,.18,-4.10], max: [1.72,.72,-2.07], act: () => sit('bed') });
+    for (const target of targets) {
+      const hit = rayBox(origin, end, target.min, target.max);
+      if (hit == null || hit < .01 || hit >= best) continue;
+      const point = origin.map((v,i) => v + hit*5*direction[i]);
+      if (!visibility(point, { horizontalAngle: Math.PI, verticalAngle: Math.PI,
+        ignoreNames: ['Entrance open door', 'Closet mirror panel', 'Desk collectible shelf'] }).visible) continue;
+      best = hit;
+      action = () => target.act({point});
+    }
+    return { action, distance:best*5 };
   }
   function tap({ clientX, clientY }) {
     const rect = canvas.getBoundingClientRect();
@@ -1854,7 +2001,14 @@
       clientY - rect.top - rect.height / 2, focalLength);
     // A direct hit on an object has priority over the floor behind it.
     const detail = { clientX, clientY, focalLength, direction, origin: [camera.x, camera.y, camera.z] };
+    // A case in the background must not intercept the fan in front of it.
+    const hit = !entrance.classList.contains('photo-open') && interaction(detail.origin, direction);
+    if (hit) detail.maxDistance = hit.distance;
     if (!window.dispatchEvent(new CustomEvent('room:tap', { detail, cancelable: true }))) return;
+    if (hit && hit.action) {
+      hit.action(); sceneRevision++; invalidate();
+      return;
+    }
     if (slider.length && !entrance.classList.contains('photo-open')) {
       const target = direction.map((d, i) => detail.origin[i] + 5 * d);
       const hit = window.RoomDoors.pick(detail.origin, target, leaf, hinged, panel.bounds, rayBox);
@@ -1868,7 +2022,11 @@
     }
   }
   let dragging = null, pendingTap = null;
-  function stopInput() { walk.cancel(); dragging = pendingTap = null; }
+  function stopInput() {
+    const seat = walk.seated;
+    walk.cancel(); dragging = pendingTap = null;
+    if (seat && loaded) { updateProximity(); invalidate(); }
+  }
   canvas.style.touchAction = 'none';
   if (!canvas.hasAttribute('tabindex')) canvas.tabIndex = 0;
   canvas.addEventListener('pointerdown', event => {
@@ -1913,7 +2071,7 @@
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || inputBlocked()) return;
     if (document.activeElement?.closest('input, textarea, select, [contenteditable="true"]')) return;
     const key = event.key.toLowerCase();
-    if (key === 'escape') stopInput();
+    if (key === 'escape') { stopInput(); stand(); }
     if (moveKeys.includes(key)) {
       if (doors.swinging) stepDoors(0, true);
       event.preventDefault(); walk.keyDown(key); invalidate(); return;
@@ -1950,7 +2108,7 @@
     get state() { return { position: { x: camera.x, y: camera.y, z: camera.z }, yaw: camera.yaw, pitch: camera.pitch,
       height: camera.y, mode: 'human', loaded, fidelity: config.lightingUrl ? 8 : 0, bakedAtlases: bakedTextures.size, meshes: meshes.length, triangles: triangleCount, lights: lights.length,
       shadowMapSize: shadow ? shadow.size : 0, shadowBuilds, mirrors: mirrorState(), desk: deskState(), doors: doors.state,
-      lighting: { ...lighting },
+      lighting: { ...lighting }, motion: motion?.state(), seated: walk.seated,
       monitor: { loaded: monitor.loaded, uploads: monitor.uploads, source: monitor.source ? monitor.source.state : null },
       catPlay: catPlay ? catPlay.state : null,
       mimi: cats[0] ? cats[0].controller.state : null, charlie: cats[1] ? cats[1].controller.state : null,
@@ -1960,11 +2118,11 @@
         mainDrawCalls, mirrorDrawCalls, lens: !!lens?.active } }; },
     get cameraState() { return { position: { x: camera.x, y: camera.y, z: camera.z }, yaw: camera.yaw,
       pitch: camera.pitch, mode: 'human', destination: walk.destination, moving: walk.active(), loaded, deskHeight: desk.height }; },
-    reset, goTo, toggleDoor, canStand: walk.canStand, visibility, photoVisible, photoAim, captureFrame,
+    reset, goTo, sit, stand, toggleDoor, canStand: walk.canStand, visibility, photoVisible, photoAim, captureFrame,
     get sceneObjects() { return meshes.map(mesh => ({ name: mesh.name, min: mesh.bounds.min.slice(), max: mesh.bounds.max.slice() })); },
     get catPlay() { return catPlay; },
     desk: { setHeight: setDeskHeight, get state() { return deskState(); } },
-    lighting: { set: setLighting, preset(name) { if (lightingPresets[name]) setLighting(lightingPresets[name], name); }, get state() { return { ...lighting }; } },
+    lighting: { set: setLighting, preset(name) { if (name==='auto' || Object.hasOwn(lightingPresets,name)) setLighting(lightingPresets[name] || {},name); }, get state() { return { ...lighting }; } },
     get mirrors() { return mirrorState(); },
     ...Object.fromEntries(cats.map(cat => [cat.id, { toggle() { cat.controller.toggle(); }, get state() { return cat.controller.state; } }])),
   };

@@ -5,12 +5,12 @@ const test = require('node:test');
 const vm = require('node:vm');
 const root = path.join(__dirname, '..');
 const context = { window: {} };
-for (const file of ['plan.js', 'bath.js', 'room-config.js'])
+for (const file of ['plan.js', 'bath.js', 'room-config.js', 'bath-motion.js'])
   vm.runInNewContext(fs.readFileSync(path.join(root, 'room', file), 'utf8'), context);
 const { ROOM_CONFIG, RoomBath, ROOM_PLAN } = context.window;
 
 function model(url) {
-  const bytes = fs.readFileSync(path.join(root, url));
+  const bytes = fs.readFileSync(path.join(root, url.split('?')[0]));
   assert.equal(bytes.readUInt32LE(0), 0x46546c67);
   assert.equal(bytes.readUInt32LE(8), bytes.length);
   const end = 20 + bytes.readUInt32LE(12);
@@ -95,4 +95,81 @@ test('bathroom surfaces carry finite vertex lighting, unit normals and valid tri
     assert.ok(indices.every(i => i*3 < pos.length));
   }
   for (const name of Object.keys(RoomBath.finishes)) assert.ok(finishes.has(name), name);
+});
+
+
+// Exercise the same names and material bindings as the runtime. The fake
+// transform adapter keeps pivots and travel visible to these assertions.
+function fixtures() {
+  const meshes = bath.doc.nodes.flatMap(node => bath.doc.meshes[node.mesh].primitives.map(p => ({
+    name: node.name, material: { name: bath.doc.materials[p.material].name }, bounds: {},
+  })));
+  const camera = { x: 5.8, z: -4.04 };
+  const motion = context.window.RoomBathMotion({
+    meshes, camera,
+    multiply: (a, b) => ({ ...a, origin: b.translation }),
+    rotationY: (rotation, pivot) => ({ rotation, pivot }),
+    nodeMatrix: data => data,
+    place(mesh, pose) { mesh.pose = pose; },
+  });
+  return { motion, camera, meshes, tap: id => motion.targets().find(t => t.id === id).act() };
+}
+
+test('the cabinet leaves swing around opposing hinges and can reverse mid-travel', () => {
+  const { motion, camera, meshes, tap } = fixtures();
+  const panels = meshes.filter(m => m.name.startsWith('Bath | Cabinet'));
+  assert.equal(panels.length, 4); // Two enamel panels and two sets of hardware.
+  tap('cabinet');
+  assert.ok(motion.step(.345, false));
+  assert.equal(motion.state().cabinet, .5);
+  tap('cabinet');
+  assert.equal(motion.step(.345, false), false);
+  assert.equal(motion.state().cabinet, 0);
+  tap('cabinet');
+  assert.equal(motion.step(0, true), false);
+  for (const mesh of panels) {
+    const sign = mesh.name.endsWith('left') ? -1 : 1;
+    assert.equal(mesh.pose.rotation, 83*sign);
+    assert.ok(Math.abs(mesh.pose.pivot[2] - (-4.22 + .408*sign)) < .000001);
+  }
+  camera.x = 3.1;
+  assert.equal(motion.targets().length, 0, 'fixtures cannot be toggled through the bedroom wall');
+});
+
+test('drawing the fabric moves its tap area off the exposed shower while the rod stays fixed', () => {
+  const { motion, meshes, tap } = fixtures();
+  const curtain = () => motion.targets().find(t => t.id === 'curtain');
+  const finishes = meshes.filter(m => m.name === 'Bath | Linen curtain and rings').map(m => m.material.name);
+  for (const name of ['linen', 'chrome', 'eyelets']) assert.ok(finishes.includes(name));
+  assert.ok(meshes.some(m => m.name === 'Bath | Tub and shower'));
+  assert.ok(RoomBath.retired.has('Bathtub'));
+  const start = curtain().min[0];
+  tap('curtain');
+  assert.equal(motion.step(0, true), false);
+  assert.equal(motion.state().curtain, 1);
+  assert.ok(curtain().min[0] > start + 1);
+  tap('curtain');
+  assert.equal(motion.step(.94, false), false);
+  assert.equal(curtain().min[0], start);
+});
+
+test('the stream falls after a short tap, stops completely, and stays still with reduced motion', () => {
+  const { motion, meshes, camera, tap } = fixtures();
+  const jet = meshes.find(m => m.material.name === 'water');
+  const lever = meshes.find(m => m.name === 'Bath | Cold lever');
+  assert.ok(jet.hidden && jet.material.blend);
+  tap('faucet');
+  assert.ok(motion.step(.08, false));
+  assert.ok(!jet.hidden && jet.pose.scale[1] > 0 && jet.pose.scale[1] < 1);
+  tap('faucet');
+  assert.ok(motion.step(.08, false));
+  assert.equal(motion.step(.16, false), false);
+  assert.ok(jet.hidden);
+  tap('faucet');
+  assert.equal(motion.step(0, true), false);
+  assert.ok(!jet.hidden && jet.pose.scale[1] === 1);
+  assert.equal(lever.pose.rotation, -62);
+  assert.ok(motion.step(.02, false));
+  camera.x = 3;
+  assert.equal(motion.step(.02, false), false);
 });

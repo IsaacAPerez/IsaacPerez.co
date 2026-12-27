@@ -73,6 +73,7 @@
   function tappedTarget(ray, targets, visible) {
     var origin = ray.origin, direction = ray.direction;
     var exact = intersect(origin, direction, targets, visible, TAP_REACH);
+    if (exact && exact.distance > ray.maxDistance) return null;
     if (exact || !(ray.focalLength > 0)) return exact;
 
     // Help fingers pick tiny figures without growing boxes across adjacent
@@ -80,11 +81,11 @@
     // from each centre against the same small radius in CSS pixels.
     var nearest = null, radius = 18;
     targets.forEach(function (item) {
-      if (item.kind !== 'collectible' && item.kind !== 'keychain') return;
+      if (item.kind !== 'collectible' && item.kind !== 'keychain' && item.kind !== 'tool') return;
       if (dot(direction, item.normal) >= -.04) return;
       var delta = item.point.map(function (v, i) { return v - origin[i]; });
       var depth = dot(delta, direction);
-      if (depth <= 0 || depth > TAP_REACH) return;
+      if (depth <= 0 || depth > TAP_REACH || depth > ray.maxDistance) return;
       var offset = delta.map(function (v, i) { return v - direction[i] * depth; });
       var pixels = ray.focalLength * Math.hypot(...offset) / depth;
       if (pixels >= radius || (visible && !visible(item.point, item))) return;
@@ -152,6 +153,10 @@
         { description: 'The waving lucky cat, next to the wooden hand and puzzle cubes.' }));
       result.push(target('shelf-puzzle-cubes', 'collectible', 'Puzzle cubes', [3.033, 2.11, -4.155], [3.216, 2.506, -3.94], [0, 0, 1],
         { description: 'The wooden hand holds a cube above a larger puzzle on the shelf.' }));
+    }
+    if (/Pegboard ruler/.test(names)) {
+      result.push(target('ruler', 'tool', 'Steel ruler', [2.289,1.694,-4.149], [2.61,1.754,-4.11], [0,0,1]));
+      result.push(target('driver', 'tool', 'Precision driver', [2.621,1.688,-4.149], [2.825,1.76,-4.11], [0,0,1]));
     }
     if (/Passage collector pegboard/.test(names)) {
       [[1.76, 9], [1.555, 7], [1.345, 7]].forEach(function (spec, row) {
@@ -311,25 +316,65 @@
       if (!state || !state.loaded) return;
       ensureTargets(state);
       var item = tappedTarget(event.detail, targets, visibility);
-      if (item && openItem(item)) event.preventDefault();
+      if (item && openItem(item, true)) event.preventDefault();
     }
-    function use() { return openItem(update(true)); }
-    function openItem(item) {
+    function use(e) { return openItem(update(true), !!(e && e.detail)); }
+    var pickup = null, drag = null;
+    function openItem(item, pointer) {
       if (!item) return false;
       var token = ++revision; opened = item; returnFocus = document.activeElement;
       try { if (options.onUse) options.onUse(item); } catch (_) { /* Inspection remains usable if a prop animation is unavailable. */ }
+      var controls = window.RoomInspection && window.RoomInspection.controls;
+      pickup = item.kind !== 'monitor' && controls && controls.pick(item) ? controls : null;
+      dialog.classList.toggle('inspecting', !!pickup);
+      dialog.classList.toggle('via-pointer', !!pointer);
+      heading.classList.toggle('glass', !!pickup);
       title.textContent = item.title;
       eyebrow.textContent = item.kind === 'shoe' ? 'Sneaker wall' :
         item.kind === 'keychain' ? 'Row ' + item.row + ' · Figure ' + item.figure :
         item.kind === 'monitor' ? 'Portfolio' : 'Collectibles';
-      body.replaceChildren(); dialog.showModal(); dialog.scrollTop = 0;
+      body.replaceChildren();
+      if (pickup) {
+        eyebrow.textContent = 'Drag to rotate';
+        var hint = node('span', 'Use arrow keys to rotate. Escape to put back. ' + (item.description || ''), 'visually-hidden');
+        hint.id = 'object-play-instructions'; body.append(hint);
+        dialog.setAttribute('aria-describedby', hint.id);
+      } else dialog.removeAttribute('aria-describedby');
+      dialog.showModal(); dialog.scrollTop = 0;
       if (item.kind === 'monitor') monitor(token);
+      else if (pickup) { if (item.case) body.append(node('span', 'Column ' + item.case.column + ', row ' + item.case.row, 'visually-hidden')); }
       else if (item.case) body.append(caseLocation(item.case));
       else body.append(node('p', item.description));
       window.dispatchEvent(new CustomEvent('room:object-use', { detail: { type: item.kind, kind: item.kind, id: item.id, target: item } }));
       update(); close.focus({ preventScroll: true }); return true;
     }
+    // The transparent modal owns every drag until the visitor puts the item
+    // back. The room canvas keeps its own walk and look gestures unmodified.
+    dialog.addEventListener('pointerdown', function (e) {
+      if (!pickup || e.button !== 0 || !e.isPrimary || heading.contains(e.target)) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      dialog.setPointerCapture(e.pointerId);
+    });
+    dialog.addEventListener('pointermove', function (e) {
+      if (!pickup || !drag || drag.id !== e.pointerId) return;
+      var scale = Math.PI / Math.max(120, Math.min(dialog.clientWidth, dialog.clientHeight) * .6);
+      pickup.rotate((e.clientX - drag.x) * scale, (e.clientY - drag.y) * scale);
+      drag.x = e.clientX; drag.y = e.clientY;
+    });
+    dialog.addEventListener('lostpointercapture', function () { drag = null; });
+    dialog.addEventListener('keydown', function (e) {
+      dialog.classList.remove('via-pointer');
+      var direction = { ArrowLeft: [-1,0], ArrowRight: [1,0], ArrowUp: [0,-1], ArrowDown: [0,1] }[e.key];
+      if (!pickup || !direction) return;
+      e.preventDefault(); e.stopPropagation();
+      pickup.rotate(direction[0] * .18, direction[1] * .18);
+    });
+    function putBack() {
+      if (pickup) pickup.close();
+      pickup = drag = null;
+    }
     function onClose() {
+      putBack();
       revision++; var previous = opened; opened = null;
       if (options.onClose && previous) options.onClose(previous);
       var canvas = document.getElementById('room-canvas');
@@ -348,7 +393,7 @@
     return { update: update, use: use, get target() { return aimed; }, get state() { return { target: aimed && aimed.id, open: opened && opened.id }; },
       dispose: function () {
         if (disposed) return; disposed = true; clearInterval(timer); revision++;
-        if (dialog.open) dialog.close(); cue.remove(); dialog.remove(); host.classList.remove('object-aimed');
+        putBack(); if (dialog.open) dialog.close(); cue.remove(); dialog.remove(); host.classList.remove('object-aimed');
         window.removeEventListener('room:tap', onTap);
         document.removeEventListener('visibilitychange', onVisibility); window.removeEventListener('room:error', onVisibility);
         window.removeEventListener('desk:state', onDeskState); window.removeEventListener('room:ready', update);

@@ -45,7 +45,16 @@
   window.RoomAudio = roomAudio;
   // Both menus use the same dismissal and return-focus rules at every width.
   function focusLauncher() { actionsToggle.focus({ preventScroll: true }); }
-  function hideHint() { hint.hidden = true; }
+  let hintTimer;
+  function hideHint() { clearTimeout(hintTimer); hint.hidden = true; }
+  function showHint(message) {
+    hideHint();
+    hint.textContent = message;
+    hint.hidden = false;
+    document.addEventListener('pointerdown', hideHint, { once:true });
+    document.addEventListener('keydown', hideHint, { once:true });
+    hintTimer = setTimeout(hideHint, 4400);
+  }
   function setMenuOpen(open, restoreFocus) {
     main.classList.toggle('menu-open', open);
     actionList.hidden = !open;
@@ -84,6 +93,7 @@
     dismiss(false);
     setPlacesOpen(open, !open);
   });
+  byId('stand-up').addEventListener('click', () => { window.RoomPreview.stand(); canvas.focus({preventScroll:true}); });
   deskToggle.addEventListener('click', () => setDeskOpen(true));
   byId('desk-close').addEventListener('click', () => setDeskOpen(false));
   actionList.addEventListener('click', event => {
@@ -151,7 +161,14 @@
     main.classList.toggle('travelling', !!travelling);
   }
   window.addEventListener('room:travel', e => { travelling = e.detail.id; syncStop(); });
-  window.addEventListener('room:destination', e => { current = e.detail.id; syncStop(); });
+  const hints = new Map([['bathroom', 'Tap the faucet or cabinet'], ['bed', 'Tap the bed to sit']]);
+  window.addEventListener('room:destination', e => {
+    current = e.detail.id; syncStop();
+    if (hints.has(current)) {
+      showHint(hints.get(current));
+      hints.delete(current);
+    }
+  });
   function visit(stop) {
     dismiss(false);
     canvas.focus({preventScroll:true});
@@ -228,7 +245,7 @@
     shoes: { title: 'One box, one story.', label: 'Sneaker wall · Collection', body: '<p>Clear cases line the wall in a stepped display, with a color for every mood.</p><p>Wander along the wall to see the collection up close.</p>' },
     hobbies: { title: 'The things around me.', label: 'Window wall · Hobbies', body: '<p>Spider-Man collectibles, puzzles, character figures, and the cats\' climbing shelves.</p><p>Some of the room’s smallest things carry the most personality.</p>' },
     projects: { title: 'The company I founded.', label: 'Workspace · FIRSTUNIT', body: '' },
-    bathroom: { title: 'All the way through.', label: 'Bathroom · Connected space', body: '<p>The path continues into the bathroom. Look for the vanity light, mirror, shower curtain, and the hamper kept clear of the entrance.</p>' }
+    bathroom: { title: 'All the way through.', label: 'Bathroom · Connected space', body: '<p>Tap the faucet, vanity lights, cabinet doors or shower curtain to try them.</p>' }
   };
   function syncOverlays() {
     const popover = [places, actionList, ambience, byId('cat-play-panel')].find(el => !el.hidden);
@@ -373,10 +390,7 @@
     welcome.inert = true;
     if (welcome.contains(document.activeElement)) canvas.focus({preventScroll:true});
     if (!document.querySelector('dialog[open]') && actionList.hidden) {
-      hint.hidden = false;
-      document.addEventListener('pointerdown', hideHint, { once: true });
-      document.addEventListener('keydown', hideHint, { once: true });
-      setTimeout(hideHint, 4400);
+      showHint(hint.textContent);
     }
     setLightingAvailable(true);
     updateLighting(window.RoomPreview.lighting.state);
@@ -420,7 +434,7 @@
   });
   window.addEventListener('room:proximity', function (event) {
     nearest = event.detail.id;
-    inspect.hidden = !nearest || !main.classList.contains('entered');
+    inspect.hidden = !nearest || nearest === 'bathroom' || !main.classList.contains('entered');
     if (nearest && stories[nearest]) inspect.querySelector('span').textContent = stories[nearest].label.split(' · ')[0];
   });
   window.addEventListener('room:interact', function (event) { if (main.classList.contains('entered') && !dialog.open) showStory(event.detail.id); });

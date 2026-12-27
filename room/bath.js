@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  // Keep the original room shell, mirror plane, tub, plants, hamper and door.
+  // Keep the original room shell, mirror plane, plants, hamper and door.
   // Remove only superseded objects, leaving the source Blender bake untouched.
   const retired = new Set([
     'Bathroom floor', 'Bathroom passage floor', 'Bathroom small black cart', 'Pink bathroom comb',
@@ -10,9 +10,9 @@
     'Sink basin', 'Sink rim', 'Vanity counter', 'Grey shower curtain', 'Shower curtain rod',
     'R4 | shower curtain sewn hems', 'Bathroom trim', // Old casing and curtain eyelets.
     'Raised toilet seat', 'Toilet bowl', 'Toilet bowl recess', 'Toilet cistern',
-    'Toilet open seat rim', 'Toilet pedestal',
+    'Toilet open seat rim', 'Toilet pedestal', 'Bathtub',
   ]);
-  const finishes = { stone: 34, wood: 35, linen: 36, terry: 37, porcelain: 38, chrome: 39, diffuser: 40 };
+  const finishes = { stone: 34, wood: 35, linen: 36, terry: 37, porcelain: 38, chrome: 39, diffuser: 40, eyelets: 42, water: 43 };
   // Extend the bedroom quad at the exact same elevation. Both rectangles
   // use world-space UVs, including the stagger and variation of each board.
   const flooring = [
@@ -35,6 +35,7 @@
   }
 
   const glsl = `
+    uniform float uCabinet;
     // Floor light continues beyond the four-metre edge of the Cycles atlas.
     // Crossfade before the final dark texels baked at the old end wall.
     float floorShade(vec2 p, vec2 center, vec2 span) {
@@ -52,6 +53,15 @@
       light *= floorShade(p,vec2(4.756,4.48),vec2(.096,.31));
       light *= floorShade(p,vec2(5.217,4.13),vec2(.43,.014));
       light *= floorShade(p,vec2(6.816,4.22),vec2(.275,.415));
+      // Mirror the hinge line on the floor so the opposing leaves share
+      // one contact calculation. Coordinates here are x and -z in metres.
+      if (p.x > 5.62) {
+        vec2 q = vec2(p.x-6.507,abs(p.y-4.22)-.408);
+        float arc = radians(83.)*uCabinet;
+        vec2 axis = -vec2(sin(arc),cos(arc));
+        float gap = length(q-axis*clamp(dot(q,axis),.0,.403));
+        light *= 1.-.37*exp(-gap*16.)-.16*exp(-gap*5.5);
+      }
       light *= floorShade(p,vec2(6.667,3.455),vec2(.21,.11));
       light *= floorShade(p,vec2(6.646,3.171),vec2(.269,.066));
       light *= floorShade(p,vec2(5.78,3.50),vec2(.28,.23));
@@ -92,6 +102,16 @@
           pigment = vec3(.026,.024,.024)*(.89+nap.x);
           rough = .84;
         }
+      } else if (kind == 38 && p.z > -2.59 && p.y > .503) {
+        // Subtle variation in the glaze breaks up the long highlights.
+        vec3 waviness = texture(uInteriorTexture,p.xy*.85).rgb-.5;
+        rough += .054*waviness.b;
+        pigment *= 1.+.088*waviness.r;
+        n = normalize(n+vec3(waviness.gb,.0)*.027);
+        // An arm, shelf and three bottles cast soft shadows onto the tiles.
+        vec2 head = (p.xy - vec2(5.517,1.934))*vec2(6.3,8.8);
+        vec2 shelf = max(abs(p.xy-vec2(6.146,1.251))-vec2(.144,.032),.0);
+        pigment *= 1.-.17*exp(-dot(head,head))-.28*exp(-length(shelf)*18.);
       } else if (kind == 40) {
         glow *= vec3(4.2,3.9,3.6);
       }

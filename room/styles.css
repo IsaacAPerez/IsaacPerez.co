@@ -119,12 +119,13 @@ progress:indeterminate { animation: pulse 1s alternate infinite; }
 #gesture-hint {
   position: absolute; bottom: 69px; font-size: 13px; font-weight: 550; letter-spacing: -.01em;
   color: white; text-shadow: 0 1px 2px #0009, 0 1px 8px #000b; text-align: center;
-  animation: hint 4.4s var(--ease) both;
+  pointer-events: none; animation: hint 4.4s var(--ease) both;
 }
 @keyframes hint { 0%,8%,100% {opacity:0} 20%,83% {opacity:1} }
 #context-actions { display: flex; min-width: 0; max-width: 100%; gap: 8px; }
 #context-actions button { padding: 0 15px; font-size: 14px; min-width: 0; pointer-events: auto; animation: arrive .22s var(--ease); }
 #context-actions span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.seated #context-actions button:not(#stand-up) { display:none; }
 #context-actions #desk-toggle { flex: none; }
 #context-actions #desk-toggle svg { width: 19px; }
 #room-controls:has(#context-actions button:not([hidden])) #gesture-hint,

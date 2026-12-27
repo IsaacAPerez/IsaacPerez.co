@@ -8,7 +8,7 @@
     // Curated Blender fidelity pass with persistent HDR diffuse lighting.
     modelUrl: '/room/room-fidelity-v6.glb',
     workbenchUrl: '/room/workbench.glb',
-    bathUrl: '/room/bath.glb',
+    bathUrl: '/room/bath.glb?v=14',
     textilesUrl: '/room/cloth.glb',
     lightingUrl: '/room/lighting/manifest-v9.json',
     entranceDoor: { ...entry, direction: [-Math.cos(swing), Math.sin(swing)] },
@@ -19,9 +19,11 @@
     spawn: { x: 3.324, z: -.904, yaw: -.483, portraitYaw: -.325, pitch: -.152 },
     // Feet stay on the floor. Frame the objects at their actual world heights.
     stops: {
-      desk:     { x: 2.76, z: -2.12, aim: [3, 1.38, -3.95] },
+      desk:     { x: 2.76, z: -2.12, aim: [3, 1.38, -3.95],
+        portrait: { x:2.76, z:-2.05, aim:[2.91,1.38,-3.95] } },
       bed:      { x: 1.84, z: -1.21, aim: [.99, 1.07, -3.15] },
       sneakers: { x: 2.06, z: -2.82, aim: [1.43, 1.31, -.76] },
+      bathroom: { x:5.44, z:-3.88, aim:[6.94,1.07,-3.90] },
       printer:  { x: 1.49, z: -1.64, aim: [.27, 1.11, -1.68] },
       closet:   { x: 1.95, z: -1.79, aim: [3.99, 1.24, -2.18],
         portrait: { x: 1.05, z: -1.82, aim: [3.99, 1.24, -1.85] } },

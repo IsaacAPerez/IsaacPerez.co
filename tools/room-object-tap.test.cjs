@@ -43,3 +43,14 @@ test('direct figure hits take precedence over a neighbouring figure in the touch
   tap.direction = [0, 0, 1];
   assert.equal(tappedTarget(tap, [b, a]), null);
 });
+
+test('a nearer movable object blocks both direct hits and forgiving taps on a shelf behind it', () => {
+  const targets = buildTargets([{ name: 'Passage collector pegboard' }]);
+  const [a,b] = targets;
+  for (const x of [a.point[0], (a.bounds.max[0]+b.bounds.min[0])/2]) {
+    const tap = ray(x);
+    tap.origin[1] = a.point[1];
+    assert.ok(tappedTarget(tap,targets));
+    assert.equal(tappedTarget({...tap,maxDistance:1.4},targets),null);
+  }
+});

@@ -3,6 +3,8 @@
 from math import cos, hypot, pi, sin
 from random import Random
 
+from walnut_chair import X, Y, lathe, sweep
+
 NICKEL = 'dedad2'
 STEEL = 'ada9a2'
 GLAZE = 'faf9f6'
@@ -84,19 +86,23 @@ def _counter(kit):
     kit.extrude((7024, 904, SINK_Z), (42, 44, 880), quartz, 'stone', 3, 2, 1)
 
 
-def _cabinet(kit):
+def _cabinet(kit, doors):
     box = kit.extrude
     box((6805, 53, SINK_Z), (440, 94, 820), '99958d')
     # Leave the internal volume open for the undermount basin.
     for side in (-1, 1):
         box((6770, 468, SINK_Z + side * 409), (510, 740, 22), ENAMEL, 'satin', 3, 0, 2)
-    for x in (6526, 7014):
-        box((x, 468, SINK_Z), (22, 740, 798), ENAMEL, 'satin', 3, 0, 2)
+    box((7014, 468, SINK_Z), (22, 740, 798), ENAMEL, 'satin', 3, 0, 2)
+    for y, height in ((758, 160), (116, 36)):
+        box((6527, y, SINK_Z), (24, height, 800), ENAMEL, 'satin', 3, 0, 2)
+    for side in (-1, 1):
+        box((6527, 405, SINK_Z + side * 383), (24, 552, 34), ENAMEL, 'satin', 3, 0, 2)
     box((6770, 110, SINK_Z), (468, 24, 798), ENAMEL)
-    box((6514, 467, SINK_Z), (4, 728, 818), '726d64')
+    _supplies(kit)
     # False drawer masks the bowl. The paired doors have recessed panels.
     box((6501, 758, SINK_Z), (22, 144, 811), ENAMEL, 'satin', 3, 0, 2)
-    for side in (-1, 1):
+    for side, door in zip((-1, 1), doors):
+        box = door.extrude
         z = SINK_Z + side * 205
         box((6505, 394, z), (14, 570, 400), 'd6d3cb', 'satin', 3, 0, 1)
         for sign in (-1, 1):
@@ -109,9 +115,39 @@ def _cabinet(kit):
         box((6460, 598, z), (17, 32, 32), NICKEL, 'chrome', 16, 0, 6)
         for y in (169, 610):
             box((6507, y, SINK_Z + side * 408), (12, 42, 11), STEEL, 'chrome', 4, 1, 1)
+    box = kit.extrude
     for offset in (-1, 1):
         box((6486, 758 + 40*offset, SINK_Z), (10, 18, 733), ENAMEL, 'satin', 4, 0, 3)
         box((6486, 758, SINK_Z + 358*offset), (10, 62, 17), ENAMEL, 'satin', 4, 0, 3)
+
+
+def _supplies(kit):
+    # Visible pipework, spare hand towels and a tray of everyday supplies.
+    box = kit.extrude
+    lathe(kit, (SINK_X, 699, SINK_Z), Y,
+          [(-97,19),(-47,19),(-47,26),(-40,26),(-40,19),(20,19),(22,35),(60,35)],
+          STEEL, 'chrome')
+    sweep(kit, [(x,y,SINK_Z,20,20) for x,y in (
+        (6740,615),(6740,519),(6749,481),(6781,466),(6812,477),(6825,520),
+        (6843,568),(6888,575),(7005,575))], 'e2e1dc', axis=(0,0,1), power=1)
+    lathe(kit, (6976,575,SINK_Z), X, [(0,27),(12,27),(17,42),(29,42)], STEEL, 'chrome')
+    # Tray with mitred rim on the right, a stack of folded linen on the left.
+    x, z = 6706, SINK_Z+168
+    box((x,131,z), (295,18,325), '9e764e', 'wood', 12, 1, 3)
+    for side in (-1, 1):
+        box((x + 141*side,162,z), (13,65,325), 'ae8661', 'wood', 5, 1, 3)
+        box((x,162,z + 156*side), (272,65,13), '916d49', 'wood', 5, 1, 3)
+    for i, (dx,dz,r,h,tint) in enumerate(((-67,76,55,181,'f3ece0'),
+            (-67,-49,52,214,'306061'),(61,60,53,257,'929e82'),(52,-61,49,277,'b06733'))):
+        base = (x+dx, 140, z+dz)
+        lathe(kit, base, Y, [(0,r-6),(7,r),(h-39,r),(h-29,r-6),(h-14,19),(h,17)], tint)
+        lathe(kit, base, Y, [(h-8,20),(h+14,20),(h+16,18)], INK if i%2 else GLAZE)
+        lathe(kit, base, Y, [(57,r+.5),(h-65,r+.5)], 'ddd9c7' if i else '9ab3b5')
+    for i, tint in enumerate(('919183','9eaaa0','d7d3c9','ede7df')):
+        x, y, z = 6755 + 8*sin(3*i), 160 + i*74, SINK_Z-202 + 9*cos(4*i)
+        box((x,y,z), (389,76,286),tint,'terry',32,0,10)
+        box((x-191,y,z), (16,52,278),tint,'terry',8,0,6)
+        box((x-199,y+4,z), (6,5,254),'796e61','terry',2,2,1)
 
 
 def _paper_roll(kit):
@@ -140,7 +176,7 @@ def _paper_roll(kit):
                 indices.extend((v-3, v-1, v, v-3, v, v-2))
 
 
-def _tap(kit):
+def _tap(kit, handle):
     # A continuous bent tube keeps the chrome highlights smooth around the arch.
     def arch(c, s, turn):
         radius = 88 + c * 12
@@ -156,9 +192,10 @@ def _tap(kit):
         if offset:
             sign = 1 if offset > 0 else -1
             box((6950, 934, z), (34, 3, 34), INK, 'satin', 17, 1)
-            box((6950, 944, z), (36, 18, 36), NICKEL, 'chrome', 18, 1, 2)
-            box((6950, 944, z + sign * 42), (19, 10, 72), NICKEL, 'chrome', 5, 1, 2)
-            box((6950, 953.5, z), (6, 1, 6), 'ad4641' if sign < 0 else '4f789c', 'satin', 3, 1)
+            lever = handle.extrude if sign > 0 else box
+            lever((6950, 944, z), (36, 18, 36), NICKEL, 'chrome', 18, 1, 2)
+            lever((6950, 944, z + sign * 42), (19, 10, 72), NICKEL, 'chrome', 5, 1, 2)
+            lever((6950, 953.5, z), (6, 1, 6), 'ad4641' if sign < 0 else '4f789c', 'satin', 3, 1)
     for x, y, h, r, tint in [(6950, 939, 14, 16, STEEL), (6950, 977, 66, 12, NICKEL),
                               (6774, 1003, 14, 12, NICKEL), (6774, 991, 11, 13, STEEL),
                               (6774, 985, 2, 10, INK)]:
@@ -312,12 +349,35 @@ def _lights(kit):
 
 def build(Kit, lighting):
     vanity = Kit('Bath | Vanity', lighting=lighting)
-    _cabinet(vanity)
+    doors = [Kit('Bath | Cabinet ' + side, lighting=lighting) for side in ('left','right')]
+    handle = Kit('Bath | Cold lever', lighting=lighting)
+    _cabinet(vanity, doors)
     _paper_roll(vanity)
     _counter(vanity)
-    _tap(vanity)
+    _tap(vanity, handle)
     _toiletries(vanity)
     _mirror(vanity)
     lights = Kit('Bath | Vanity light', lighting=lighting)
     _lights(lights)
-    return [vanity, lights]
+    return [vanity, lights, handle, *doors]
+
+
+def water(Kit, lighting):
+    # Keep the jet out of the static occlusion bake so an idle sink stays dry.
+    kit = Kit('Bath | Running tap', lighting=lighting)
+    kit.finishes['water'] = (.10, .13, None)
+
+    def stream(c, s, h, radius):
+        return ((6774 + radius*c, h, SINK_Z - radius*s), (c, 0, -s), 'bcdded')
+
+    # A free jet tapers as the water accelerates, then flares at the basin.
+    _surface(kit, 'water', [(986-11*i, 7.5/(1+.20*i)**.25) for i in range(21)]
+             + [(760,6), (757,10), (755,15)], 14, stream)
+    # Shallow splash at the strike point. Contour its underside to the bowl.
+    def splash(c, s, radius):
+        x, z = 34 + radius*c, -radius*s
+        y = 755 + (x*x + .64*z*z) * .00096 + 3*(1-radius/56)
+        return ((6740+x, y, SINK_Z+z), (0,1,0), 'dbecf0')
+
+    _surface(kit, 'water', [(i,) for i in (6,10,17,28,40,56)], 22, splash)
+    return kit

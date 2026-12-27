@@ -16,6 +16,48 @@
     const start = entrancePoint();
     const camera = { x: start.x, y: height, z: start.z, yaw: spawn.yaw, pitch: spawn.pitch };
     const keys = new Set();
+    // Seats are the only legal exceptions to floor collision. Always approach
+    // and exit through the same clear spot, even if a flight is interrupted.
+    const seats = {
+      chair: { x:2.96, z:-3.05, y:1.22, yaw:.035, pitch:-.18, aisle:{ x:2.96, z:-2.27 } },
+      bed: { x:1.03, z:-2.39, y:1.36, yaw:2.83, pitch:-.18, aisle:{ x:1.03, z:-1.78 } }
+    };
+    let seat = null, pose = null;
+    function sit(id, reduced) {
+      if (seat || !Object.hasOwn(seats,id)) return false;
+      const target = seats[id];
+      if (!glide(target.aisle, target.yaw, -.08, null, false)) return false;
+      flight.seat = id;
+      if (reduced) advance(0,true);
+      return true;
+    }
+    function stand(reduced) {
+      if (!seat) return false;
+      // Another tap or a new destination can arrive during the same rise.
+      // Keep the aisle approach, replacing only the queued destination.
+      if (pose?.rising) {
+        finish();
+        if (reduced) settle(0,true);
+        return true;
+      }
+      cancel();
+      pose = { target: { ...seats[seat].aisle, y:height, pitch:-.13, yaw:camera.yaw },
+        from: {...camera}, time:0, rising:true };
+      if (reduced) settle(0,true);
+      return true;
+    }
+    function settle(dt,reduced) {
+      pose.time += dt;
+      const t = reduced ? 1 : Math.min(1,pose.time/.72);
+      for (const k of ['x','z','y','pitch']) {
+        const f = k === 'y' ? (pose.rising ? Math.min(1,t*1.5) : Math.max(0,1.5*t-.5)) : t;
+        camera[k] = pose.from[k]+(pose.target[k]-pose.from[k])*f*f*(3-2*f);
+      }
+      if (t >= 1) {
+        if (pose.rising) seat = null;
+        pose = null;
+      }
+    }
     let flight = null, destination = 'entrance', look = null, forward = 0, right = 0, turn = 0, tilt = 0;
 
     function entrancePoint() {
@@ -135,20 +177,23 @@
       if (guided) travel(null);
     }
     function cancel() {
+      if (pose) settle(0,true);
       finish(); look = null; keys.clear();
       forward = right = turn = tilt = 0;
     }
 
     function glide(end, yaw, pitch, id, reduced, maxLength = Infinity) {
       if (!canStand(end.x, end.z)) return false;
-      const path = route({ x: camera.x, z: camera.z }, end);
+      const start = seat ? seats[seat].aisle : { x:camera.x, z:camera.z };
+      const path = route(start, end);
       if (!path || (Number.isFinite(maxLength) && path.slice(1).reduce((sum, p, i) => sum + distance(path[i], p), 0) > maxLength)) return false;
+      if (seat) stand(reduced);
       const points = smooth(path), lengths = [0];
       for (let i = 1; i < points.length; i++) lengths.push(lengths[i - 1] + distance(points[i - 1], points[i]));
       const length = lengths[lengths.length - 1], angle = shortTurn(yaw - camera.yaw);
-      cancel();
+      if (!pose) cancel();
       flight = { points, lengths, length, angle, id, elapsed: 0,
-        yaw: camera.yaw, pitch: camera.pitch, tilt: pitch - camera.pitch,
+        yaw: camera.yaw, pitch: pose ? pose.target.pitch : camera.pitch, tilt: pitch - (pose ? pose.target.pitch : camera.pitch),
         duration: Math.max(.42, .34 + length * .52, .30 + Math.hypot(angle, pitch - camera.pitch) * .54) };
       if (id) travel(id);
       mark(null);
@@ -167,7 +212,14 @@
       camera.x = p.x; camera.z = p.z;
       camera.yaw = f.yaw + f.angle * ease;
       camera.pitch = f.pitch + f.tilt * ease;
-      if (t === 1) finish(true);
+      if (t === 1) {
+        finish(true);
+        if (f.seat) {
+          seat = f.seat;
+          pose = {target:seats[seat], from:{...camera}, time:0};
+          if (reduced) settle(0,true);
+        }
+      }
     }
     function goTo(id, portrait, reduced) {
       if (id === 'entrance') return glide(entrancePoint(), portrait ? spawn.portraitYaw : spawn.yaw, spawn.pitch, id, reduced);
@@ -178,6 +230,7 @@
       return glide(stop, Math.atan2(dx, -dz), Math.atan2(y - height, Math.hypot(dx, dz)), id, reduced);
     }
     function walkTo(direction, reduced) {
+      if (seat) return direction[1] < -.12 && stand(reduced);
       if (direction[1] >= -.12) return false;
       const t = -height / direction[1];
       const end = { x: camera.x + direction[0] * t, z: camera.z + direction[2] * t };
@@ -204,7 +257,7 @@
       return glide(safe, camera.yaw, camera.pitch, null, reduced);
     }
     function aim(point) {
-      const dx = point[0] - camera.x, dy = point[1] - height, dz = point[2] - camera.z;
+      const dx = point[0] - camera.x, dy = point[1] - camera.y, dz = point[2] - camera.z;
       if (Math.hypot(dx, dz) < .05) return false;
       cancel(); mark(null);
       camera.yaw = Math.atan2(dx, -dz); camera.pitch = clampPitch(Math.atan2(dy, Math.hypot(dx, dz)));
@@ -217,9 +270,10 @@
     }
     function keyDown(key) { finish(); mark(null); keys.add(key); }
     function keyUp(key) { keys.delete(key); }
-    function active() { return !!(flight || look || keys.size || forward || right || turn || tilt); }
+    function active() { return !!(pose || flight || look || keys.size || forward || right || turn || tilt); }
     function step(dt, reduced) {
       if (!active()) return false;
+      if (pose) { settle(dt,reduced); return true; }
       if (flight) { advance(dt, reduced); return true; }
       if (look) {
         // Exponential follow-through independent of refresh rate.
@@ -243,6 +297,7 @@
         camera.yaw += turn * dt * 1.65;
         camera.pitch = clampPitch(camera.pitch + tilt * dt * 1.15);
       }
+      if (seat && (forward || right)) { stand(reduced); return true; }
       const stepSize = dt * 1.28 / Math.max(1, Math.hypot(forward, right));
       const dx = stepSize * (Math.sin(camera.yaw) * forward + Math.cos(camera.yaw) * right);
       const dz = stepSize * (-Math.cos(camera.yaw) * forward + Math.sin(camera.yaw) * right);
@@ -250,7 +305,7 @@
       if (dz && canStand(camera.x, camera.z + dz)) camera.z += dz;
       return true;
     }
-    return { camera, canStand, canSwing, goTo, walkTo, aim, cancel, drag, keyDown, keyUp, active, step,
+    return { camera, sit, stand, get seated() { return seat; }, canStand, canSwing, goTo, walkTo, aim, cancel, drag, keyDown, keyUp, active, step,
       get destination() { return destination; } };
   }
 

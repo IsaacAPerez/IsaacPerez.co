@@ -15,6 +15,7 @@ window.createRoomLens = function (gl, compile) {
     in vec2 uv;
     uniform sampler2D uScene, uDepth;
     uniform vec2 uPixel, uExtent;
+    uniform float uInspect;
     out vec4 outColor;
 
     vec3 position(vec2 coord) {
@@ -56,6 +57,12 @@ window.createRoomLens = function (gl, compile) {
       vec3 p = position(uv);
       float shade = contact(p);
       vec3 film = mix(center,shortBlur,.105) * (1.-shade);
+      // A held model is centred 12 cm from the lens. Let the much more
+      // distant room fall out of focus using the existing downsample chain.
+      if (uInspect > .0) {
+        float amount = uInspect * smoothstep(.21,.66,-p.z);
+        film = mix(film, textureLod(uScene,uv,2.68).rgb*(1.-shade), .96*amount);
+      }
       film += .145 * soft * (1.-film) * bloom;
       // Gentle highlight diffusion, corner falloff and a fine, stationary grain.
       vec2 d = uv*2.-1.;
@@ -67,6 +74,7 @@ window.createRoomLens = function (gl, compile) {
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
   const uniform = key => gl.getUniformLocation(program,'u'+key);
+  const inspect = uniform('Inspect');
   const scene = uniform('Scene'), depth = uniform('Depth'), pixel = uniform('Pixel'), extent = uniform('Extent');
   const samplesFor = type => Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER, type, gl.SAMPLES));
   const samples = samplesFor(gl.RGBA8).find(n => n > 1 && n <= 4 && samplesFor(gl.DEPTH_COMPONENT24).includes(n));
@@ -115,7 +123,7 @@ window.createRoomLens = function (gl, compile) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, ready ? aa : null);
     return ready;
   }
-  function finish(projection) {
+  function finish(projection, fade = 0) {
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER,aa);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,target);
     gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT,gl.NEAREST);
@@ -124,6 +132,7 @@ window.createRoomLens = function (gl, compile) {
     gl.useProgram(program);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,albedo); gl.generateMipmap(gl.TEXTURE_2D);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,z);
+    gl.uniform1f(inspect,fade);
     gl.uniform1i(scene,0); gl.uniform1i(depth,1);
     gl.uniform2f(pixel,1/w,1/h); gl.uniform2f(extent,1/projection[0],1/projection[5]);
     gl.drawArrays(gl.TRIANGLES,0,3);

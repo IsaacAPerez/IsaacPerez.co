@@ -8,7 +8,7 @@ const context = { window: {} };
 for (const file of ['plan.js', 'room-config.js', 'walk.js'])
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../room', file), 'utf8'), context);
 const { RoomWalk, ROOM_CONFIG: config } = context.window;
-const stops = ['entrance', 'desk', 'bed', 'printer', 'sneakers', 'closet'];
+const stops = ['entrance', 'desk', 'bed', 'printer', 'sneakers', 'closet', 'bathroom'];
 const make = (events = []) => RoomWalk.create(config,
   id => events.push(['destination', id]), id => events.push(['travel', id]));
 
@@ -201,5 +201,61 @@ test('floor taps round the right desk corner in either direction without clippin
       assert.ok(Math.hypot(c.x-x, c.z-z) < .001);
       assert.equal(c.yaw, yaw);
     }
+  }
+});
+
+test('both seats lower the eye smoothly and use a clear aisle to stand or visit another stop', () => {
+  const walk = make();
+  for (const [id, eye] of [['chair',1.22],['bed',1.36]]) {
+    for (const reduced of [false,true]) {
+      assert.ok(walk.sit(id,reduced));
+      if (reduced) assert.ok(!walk.active());
+      for (let frame=0; walk.active() && frame<300; frame++) {
+        const y=walk.camera.y;
+        walk.step(1/30,false);
+        assert.ok(y>=walk.camera.y && y-walk.camera.y<.04);
+      }
+      assert.equal(walk.seated,id);
+      assert.equal(walk.camera.y,eye);
+      assert.equal(walk.sit(id,true),false);
+      assert.ok(walk.goTo('bathroom',true,reduced));
+      for (let frame=0; walk.seated && walk.active() && frame<30; frame++) walk.step(1/30,false);
+      assert.ok(!walk.seated);
+      assert.equal(walk.camera.y,1.55);
+      assert.ok(walk.canStand(walk.camera.x,walk.camera.z));
+      follow(walk);
+      assert.equal(walk.destination,'bathroom');
+      assert.ok(walk.sit(id,true));
+      assert.ok(walk.walkTo([0,-1,0],true));
+      assert.equal(walk.seated,null);
+      assert.equal(walk.camera.y,1.55);
+    }
+  }
+  assert.ok(!walk.sit('missing',true));
+});
+
+test('a second stand request or a new view can interrupt a rise', () => {
+  for (const id of ['chair', 'bed']) {
+    const walk=make();
+    assert.ok(walk.sit(id,true));
+    assert.ok(walk.stand(false));
+    walk.step(.05,false);
+    const y=walk.camera.y;
+    assert.ok(walk.stand(false));
+    assert.equal(walk.camera.y,y);
+    assert.ok(walk.goTo('desk',true,false));
+    walk.step(.05,false);
+    assert.ok(walk.goTo('bathroom',true,false));
+    for (let frame=0; walk.seated && frame<30; frame++) walk.step(1/30,false);
+    follow(walk);
+    assert.equal(walk.destination,'bathroom');
+    assert.equal(walk.seated,null);
+    assert.ok(walk.sit(id,true));
+    assert.ok(walk.stand(false));
+    walk.step(.1,false);
+    walk.cancel();
+    assert.equal(walk.seated,null);
+    assert.equal(walk.camera.y,1.55);
+    assert.ok(walk.canStand(walk.camera.x,walk.camera.z));
   }
 });

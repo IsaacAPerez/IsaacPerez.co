@@ -36,3 +36,37 @@
   opacity: 1;
   outline: 1px solid currentColor;
 }
+
+/* Let the actual room render the held object through the modal. The glass
+   caption is also the dismissal control. There is no new persistent UI. */
+#experience #object-play-dialog.inspecting {
+  position: fixed;
+  inset: 0;
+  width: 100%; height: 100%; max-height: none;
+  padding: 0; margin: 0; border: none; border-radius: 0; box-shadow: none;
+  background: transparent;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  touch-action: none; -webkit-user-select: none; user-select: none;
+  overflow: hidden; cursor: grab;
+}
+#experience #object-play-dialog.inspecting:active { cursor: grabbing; }
+#experience #object-play-dialog.inspecting::backdrop {
+  background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+#object-play-dialog.inspecting .panel-heading {
+  position: absolute; bottom: var(--bottom); inset-inline: var(--left) var(--right);
+  margin: auto; width: max-content; max-width: var(--usable);
+  padding: 7px 8px 7px 21px; gap: 18px; border-radius: 32px;
+  cursor: default;
+}
+#object-play-dialog.inspecting .panel-heading > div { display: flex; flex-direction: column-reverse; }
+#object-play-dialog.inspecting .panel-heading h2 { font-size: 16px; letter-spacing: -.022em; }
+#object-play-dialog.inspecting .eyebrow { color: #fffd; font-size: 13px; font-weight: 450; }
+#object-play-dialog.inspecting .panel-heading > button { background: #ffffff28; }
+#experience #object-play-dialog.inspecting.via-pointer .panel-heading > button:focus { outline: none; }
+@media (max-height: 420px) {
+  #object-play-dialog.inspecting .panel-heading { bottom: max(6px, env(safe-area-inset-bottom)); padding-block: 3px; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  #object-play-dialog.inspecting .panel-heading { background: #25231f; }
+}

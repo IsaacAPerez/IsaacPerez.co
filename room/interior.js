@@ -71,13 +71,17 @@ window.ROOM_INTERIOR_GLSL = `
       // pos.y is relative to the moving top. Retain the existing oak scan.
       vec2 st = vec2(pos.x * .84, (pos.z + pos.y) * 1.85);
       float oak = texture(uInteriorTexture, st).r - .5;
-      base *= vec3(1.12, .88, .61) * (1. + .68 * oak);
-      roughness = .41 - .12 * oak;
+      vec3 pore = reliefField(st*vec2(1.85,3.82),vec3(1,0,0));
+      base *= vec3(1.12, .88, .61) * (1. + .68 * oak + .21 * pore.x);
+      normal = normalize(normal + vec3(.058*pore.y,0.,.17*pore.z));
+      roughness = .41 - .12 * oak - .085 * pore.x;
     } else if (kind == 6 && pos.z > -4.19 && pos.z < -4.175) {
       // Slat faces and eased edges only. Preserve the matte backing and LED.
       vec2 st = vec2(pos.y * .65, (pos.x + pos.z) * 1.83);
       float walnut = texture(uInteriorTexture, st).r - .5;
-      base *= vec3(.79, .85, .89) * (1. + .94 * walnut);
+      vec2 fine = texture(uInteriorTexture, st*vec2(2.65,3.2)).rb-.5;
+      base *= vec3(.79, .85, .89) * (1. + .94 * walnut + .25*fine.x);
+      normal = normalize(normal + vec3(.071*fine.x,.029*fine.y,0.));
       roughness = .455 - .1 * walnut;
     }
   }

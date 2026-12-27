@@ -184,6 +184,7 @@ def bake(kits):
 if __name__ == '__main__':
     kits = [porcelain(), amenities(), *bath_vanity.build(Kit,lighting), *bath_textiles.build(Kit,lighting)]
     bake(kits)
+    kits.append(bath_vanity.water(Kit, lighting))
     for kit in kits:
         print(kit.name, sum(len(v) for v,_ in kit.batches.values()), 'vertices')
     workbench.write(Path(sys.argv[sys.argv.index('--')+1]), *kits)
