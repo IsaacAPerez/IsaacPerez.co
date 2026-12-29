@@ -1938,7 +1938,14 @@
     lastTime = time;
     if (loaded) {
       if (walk.active() && inputBlocked()) stopInput();
-      if (walk.step(dt, motionPreference.matches)) { dirty = true; updateProximity(); }
+      const previousX = camera.x, previousZ = camera.z, wasSeated = walk.seated;
+      if (walk.step(dt, motionPreference.matches)) {
+        dirty = true; updateProximity();
+        // Looking around, sitting and blocked movement are not footsteps.
+        if (!wasSeated && !walk.seated && (camera.x !== previousX || camera.z !== previousZ)) {
+          emit('room:footstep', { support: 'floor', x: camera.x, z: camera.z });
+        }
+      }
       stepDesk(dt);
       if (doors.moving && !sceneSuspended()) stepDoors(dt);
       const wasMoving = movingParts;
@@ -2018,6 +2025,7 @@
     if (doors.swinging) stepDoors(0, true);
     if (walk.walkTo(direction, motionPreference.matches)) {
       emit('room:walk-target', { clientX, clientY });
+      emit('room:land', { support: walk.seated || 'floor', x: camera.x, z: camera.z });
       updateProximity(); invalidate();
     }
   }

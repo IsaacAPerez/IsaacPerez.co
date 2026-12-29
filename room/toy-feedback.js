@@ -145,10 +145,18 @@
       else if (!document.hidden && entered && !muted) resume();
     }
     function onEnter() { entered = true; resume(); }
+    function onGesture(event) {
+      // Automatic entry still needs a user gesture to unlock Web Audio.
+      if (event.isTrusted && root && root.classList.contains('entered')) onEnter();
+    }
     function onStep(event) { step(event.detail); }
     function onLand(event) { land(event.detail); }
     function onObjectUse(event) { if (event.detail && event.detail.kind === 'keychain') jingle(); }
     if (enter) enter.addEventListener('click', onEnter);
+    else if (root) {
+      root.addEventListener('click', onGesture, true);
+      document.addEventListener('keydown', onGesture, true);
+    }
     window.addEventListener('room:footstep', onStep);
     window.addEventListener('room:land', onLand);
     window.addEventListener('room:jump', jump);
@@ -168,6 +176,10 @@
         if (disposed) return;
         disposed = true; clearBounce();
         if (enter) enter.removeEventListener('click', onEnter);
+        else if (root) {
+          root.removeEventListener('click', onGesture, true);
+          document.removeEventListener('keydown', onGesture, true);
+        }
         window.removeEventListener('room:footstep', onStep);
         window.removeEventListener('room:land', onLand);
         window.removeEventListener('room:jump', jump);
